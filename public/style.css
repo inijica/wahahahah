@@ -553,7 +553,7 @@ h1{font-size:calc(20px * var(--font-scale, 1.1));font-weight:600;letter-spacing:
 .mg-ctrl-wide{flex:1 1 100%}
 .minigame-info-panel{min-width:0}
 .mg-next-wrap{margin:10px 0 6px}
-.mg-next-wrap canvas{display:block;margin-top:6px;border:1px solid var(--jade-dark);border-radius:2px;background:#1f2825}
+.mg-next-wrap canvas{display:block;margin-top:6px;border:1px solid #2b7b61;border-radius:2px;background:linear-gradient(135deg,#7dd4b5,#2e8c6f)}
 .mg-warn{margin:8px 0;padding:8px 10px;background:rgba(163,78,63,.09);border:1px solid rgba(163,78,63,.35);border-radius:2px;font-size:calc(11.5px * var(--font-scale,1.1));color:var(--vermilion);line-height:1.6}
 .mg-action-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
 .mg-action-row .main-btn{flex:1 1 110px;padding:10px 14px}

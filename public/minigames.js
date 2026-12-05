@@ -1,12 +1,12 @@
 /* ================= 小游戏系统：叠石归元（内功）/ 踏云落渊（轻功）/ 飞瀑镇岳（外功）/ 对影试招（招式） ================= */
 /* 加载顺序：位于 skillcards.js 后、game.js 前；运行期访问 player / storyFlags / TRAINING_ACTIVITY / getSkillDifficulty 等全局符号 */
 
-/* 叠石归元：11×18 异形奇石棋盘（宽 352px） */
+/* 叠石归元：11×16 异形奇石棋盘（宽 352px） */
 const MG_TETRIS_COLS = 11;
-const MG_TETRIS_ROWS = 18;
+const MG_TETRIS_ROWS = 16;
 const MG_TETRIS_CELL = 32;
 const MG_TETRIS_W = MG_TETRIS_COLS * MG_TETRIS_CELL; // 352
-const MG_TETRIS_H = MG_TETRIS_ROWS * MG_TETRIS_CELL; // 576
+const MG_TETRIS_H = MG_TETRIS_ROWS * MG_TETRIS_CELL; // 512
 
 /* 踏云落渊 / 飞瀑镇岳 / 对影试招 统一宽画布 450×520 */
 const MG_SHAFT_W = 450;
@@ -46,14 +46,40 @@ const MG_DUEL_INSIGHT_MULT = 1.5;         // 「识破」期间积分获取 +50%
 const MG_DUEL_STAGGER_DUR = 2.0;          // 「门户大开」硬直持续 2 秒
 const MG_DUEL_BASE_POSTURE = 100;         // 初始架势条上限（每次破防递增，绝不回血）
 
-/* 叠石归元四脉灵色（青玉 / 鎏金 / 朱砂 / 靛蓝，高对比便于辨识同脉共振） */
+/* 叠石归元六脉灵色（碧玉 / 鎏金 / 朱砂 / 靛蓝 / 玄墨 / 素白，纯随机发色以增加同脉共振难度） */
 const MG_STONE_ELEMENTS = {
-  jade:    { color: '#4e9482', border: '#265448', glow: '#9ee6d1' },
-  gold:    { color: '#c9a24b', border: '#7a5f21', glow: '#f7e1a3' },
-  crimson: { color: '#bd5a4a', border: '#742e23', glow: '#f5a99a' },
-  indigo:  { color: '#5478a8', border: '#2c4466', glow: '#a4c4ee' }
+  jade:     { color: '#176b66', border: '#0b3d3a', glow: '#7cf2e6' },
+  gold:     { color: '#dfb24f', border: '#7d5c16', glow: '#fff0b8' },
+  crimson:  { color: '#cc5849', border: '#6e2319', glow: '#ffb3a7' },
+  indigo:   { color: '#466fa8', border: '#20395c', glow: '#a8cbff' },
+  obsidian: { color: '#202529', border: '#090c0e', glow: '#8a96a3' },
+  white:    { color: '#f4f7f5', border: '#6b8279', glow: '#ffffff' }
 };
 const MG_ELEM_KEYS = Object.keys(MG_STONE_ELEMENTS);
+const MG_MIXED_RATE = 0.30;
+/* 精选双色混拼雅配（太极黑白 / 金镶玉 / 朱雀赤金 / 青花瓷韵 / 墨染丹砂 / 冰玉连璧 / 玄金重曜 / 沧溟翠渊 / 霜华点绛） */
+const MG_MIXED_PAIRS = [
+  ['obsidian', 'white'],
+  ['jade', 'gold'],
+  ['crimson', 'gold'],
+  ['indigo', 'white'],
+  ['obsidian', 'crimson'],
+  ['jade', 'white'],
+  ['obsidian', 'gold'],
+  ['indigo', 'jade'],
+  ['crimson', 'white']
+];
+const MG_MIXED_PATTERNS = {
+  B2:  [[0, 1]],
+  B3I: [[0, 1, 0], [0, 0, 1]],
+  B3L: [[0, 1, 0], [1, 0, 0]],
+  B4I: [[0, 1, 1, 0], [0, 0, 1, 1]],
+  B4O: [[0, 1, 1, 0], [0, 0, 1, 1], [0, 1, 0, 1]],
+  B4L: [[1, 0, 0, 0], [0, 0, 1, 1]],
+  B4J: [[1, 0, 0, 0], [1, 1, 0, 0]],
+  P5L: [[1, 0, 0, 1, 1], [1, 1, 0, 0, 0], [1, 0, 1, 0, 1]],
+  P5I: [[0, 0, 1, 0, 0], [0, 1, 0, 1, 0], [0, 0, 1, 1, 1]]
+};
 
 /* 叠石归元奇石形状（2/3/4/5格混合，最高可竖向覆盖5行，支持三/四/五连消） */
 const MG_STONE_SHAPES = {
@@ -155,8 +181,9 @@ function mgGetSkillDifficulty(skill) {
 
 function mgGetBaseSpeed(gameKey, difficulty) {
   const d = Number.isFinite(Number(difficulty)) && Number(difficulty) > 0 ? Number(difficulty) : 1.0;
-  if (gameKey === 'tetris') return 1 + d;     // 叠石归元：下坠速度 = 1 + 难度系数
-  return 1 + d * 0.5;                         // 踏云落渊 / 飞瀑镇岳 / 对影试招：基础速度 = 1 + 难度系数 × 50%
+  if (gameKey === 'tetris') return 1 + d;            // 叠石归元：下坠速度 = 1 + 难度系数
+  if (gameKey === 'waterfall') return 0.9 + d * 0.5; // 飞瀑镇岳：基础速度 = 0.9 + 难度系数 × 50%（基础降低 0.1）
+  return 1 + d * 0.5;                                // 踏云落渊 / 对影试招：基础速度 = 1 + 难度系数 × 50%
 }
 
 function mgGetSkillExpPerSec(skill, cat) {
@@ -251,21 +278,45 @@ function mgPullPieceKey(ts) {
   return ts.bag.pop();
 }
 
-function mgPullElemKey(ts) {
-  if (!ts.elemBag || !ts.elemBag.length) ts.elemBag = mgShuffleList(MG_ELEM_KEYS);
-  return ts.elemBag.pop();
+function mgPullElemKey() {
+  return MG_ELEM_KEYS[Math.floor(Math.random() * MG_ELEM_KEYS.length)];
+}
+
+function mgBuildMixedCellElems(key, cellCount) {
+  const basePair = MG_MIXED_PAIRS[Math.floor(Math.random() * MG_MIXED_PAIRS.length)];
+  const pair = Math.random() < 0.5 ? basePair : [basePair[1], basePair[0]];
+  const list = MG_MIXED_PATTERNS[key];
+  if (list && list.length) {
+    const pat = list[Math.floor(Math.random() * list.length)];
+    if (pat.length === cellCount) {
+      return pat.map(idx => pair[idx]);
+    }
+  }
+  const res = [];
+  for (let i = 0; i < cellCount; i++) res.push(pair[i % 2]);
+  return res;
 }
 
 function mgPullNextSpec(ts) {
   const key = mgPullPieceKey(ts);
-  const elem = mgPullElemKey(ts);
+  const def = MG_STONE_SHAPES[key];
+  const cellCount = def ? def.cells.length : 4;
+  const mixed = Math.random() < MG_MIXED_RATE;
+  let elem = mgPullElemKey();
+  let cellElems;
+  if (mixed) {
+    cellElems = mgBuildMixedCellElems(key, cellCount);
+    elem = cellElems[0];
+  } else {
+    cellElems = new Array(cellCount).fill(elem);
+  }
   ts.crackedCounter = (ts.crackedCounter || 0) - 1;
   let cracked = false;
   if (ts.crackedCounter <= 0) {
     cracked = true;
     ts.crackedCounter = 4 + (Math.random() < 0.5 ? 1 : 0);
   }
-  return { key, elem, cracked };
+  return { key, elem, cellElems, mixed, cracked };
 }
 
 function mgCreatePiece(spec) {
@@ -274,11 +325,16 @@ function mgCreatePiece(spec) {
   const cracked = !!(spec && spec.cracked);
   const def = MG_STONE_SHAPES[key];
   const pal = MG_STONE_ELEMENTS[elem];
+  const cellElems = (spec && Array.isArray(spec.cellElems) && spec.cellElems.length === def.cells.length)
+    ? spec.cellElems.slice()
+    : def.cells.map(() => elem);
   let minY = 9;
   def.cells.forEach(([, y]) => { if (y < minY) minY = y; });
   return {
     key,
     elem,
+    cellElems,
+    mixed: !!(spec && spec.mixed),
     cracked,
     color: pal.color,
     border: pal.border,
@@ -297,7 +353,6 @@ function mgInitTetris() {
   const ts = {
     board,
     bag: mgShuffleBag(),
-    elemBag: mgShuffleList(MG_ELEM_KEYS),
     crackedCounter: 3,
     current: null,
     nextSpec: null,
@@ -476,10 +531,12 @@ function mgTetrisLockAndClear() {
     if (cy < 0) {
       overflowTop = true;
     } else if (cy < MG_TETRIS_ROWS && cx >= 0 && cx < MG_TETRIS_COLS) {
+      const cellElem = (p.cellElems && p.cellElems[i] && MG_STONE_ELEMENTS[p.cellElems[i]]) ? p.cellElems[i] : p.elem;
+      const cellPal = MG_STONE_ELEMENTS[cellElem] || MG_STONE_ELEMENTS.jade;
       ts.board[cy][cx] = {
-        elem: p.elem,
-        color: p.color,
-        border: p.border,
+        elem: cellElem,
+        color: cellPal.color,
+        border: cellPal.border,
         cracked: !!p.cracked,
         sand: false
       };
@@ -2021,23 +2078,71 @@ function mgSetupCanvasSize(canvas, cssW, cssH) {
   return ctx;
 }
 
+function mgDrawEmeraldBg(ctx, w, h) {
+  ctx.save();
+  const base = ctx.createLinearGradient(0, 0, w, h);
+  base.addColorStop(0, '#8ce0c2');
+  base.addColorStop(0.38, '#4db592');
+  base.addColorStop(0.76, '#2e8c6f');
+  base.addColorStop(1, '#1e6953');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+
+  const glow = ctx.createRadialGradient(w * 0.34, h * 0.24, 6, w * 0.44, h * 0.38, Math.max(w, h) * 0.72);
+  glow.addColorStop(0, 'rgba(232,255,246,0.44)');
+  glow.addColorStop(0.45, 'rgba(170,245,218,0.16)');
+  glow.addColorStop(1, 'rgba(16,60,46,0.10)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, 0);
+  ctx.lineTo(w * 0.36, 0);
+  ctx.lineTo(0, h * 0.42);
+  ctx.lineTo(0, h * 0.16);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(218,255,242,0.08)';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.62, 0);
+  ctx.lineTo(w * 0.80, 0);
+  ctx.lineTo(w * 0.14, h);
+  ctx.lineTo(0, h);
+  ctx.lineTo(0, h * 0.86);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(225,255,244,0.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+  ctx.restore();
+}
+
 function mgDrawStoneCell(ctx, x, y, size, color, border, opts = null) {
   ctx.save();
+  ctx.fillStyle = 'rgba(9,32,24,0.22)';
+  ctx.fillRect(x + 2.5, y + 2.5, size - 3, size - 3);
   ctx.fillStyle = color;
   ctx.fillRect(x + 1.5, y + 1.5, size - 3, size - 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillStyle = (opts && opts.elem === 'white') ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.24)';
   ctx.fillRect(x + 3, y + 3, size - 6, 3);
   ctx.fillRect(x + 3, y + 3, 3, size - 6);
   ctx.strokeStyle = border;
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.3;
   ctx.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3);
-  ctx.strokeStyle = 'rgba(248,245,235,0.16)';
+  ctx.strokeStyle = (opts && opts.elem === 'white') ? 'rgba(42,68,58,0.20)' : 'rgba(248,245,235,0.20)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x + 5.5, y + 5.5, size - 11, size - 11);
 
   if (opts && opts.cracked) {
     /* 碎沙裂石：醒目锯齿裂纹 + 沙粒点缀 */
-    ctx.strokeStyle = 'rgba(25,28,26,0.78)';
+    ctx.strokeStyle = 'rgba(25,28,26,0.82)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(x + size * 0.22, y + size * 0.18);
@@ -2047,7 +2152,7 @@ function mgDrawStoneCell(ctx, x, y, size, color, border, opts = null) {
     ctx.moveTo(x + size * 0.46, y + size * 0.46);
     ctx.lineTo(x + size * 0.76, y + size * 0.30);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(246,236,204,0.68)';
+    ctx.strokeStyle = 'rgba(246,236,204,0.78)';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(x + size * 0.25, y + size * 0.18);
@@ -2056,7 +2161,7 @@ function mgDrawStoneCell(ctx, x, y, size, color, border, opts = null) {
     ctx.stroke();
   } else if (opts && opts.sand) {
     /* 落定碎沙：细密沙纹 */
-    ctx.fillStyle = 'rgba(248,238,208,0.45)';
+    ctx.fillStyle = (opts.elem === 'white') ? 'rgba(56,78,70,0.45)' : 'rgba(248,238,208,0.48)';
     ctx.fillRect(x + size * 0.28, y + size * 0.35, 2, 2);
     ctx.fillRect(x + size * 0.62, y + size * 0.44, 2, 2);
     ctx.fillRect(x + size * 0.44, y + size * 0.68, 2, 2);
@@ -2069,8 +2174,7 @@ function mgRenderNextCanvas() {
   if (!nextCanvas) return;
   const ctx = mgSetupCanvasSize(nextCanvas, 120, 84);
   if (!ctx) return;
-  ctx.fillStyle = '#1f2825';
-  ctx.fillRect(0, 0, 120, 84);
+  mgDrawEmeraldBg(ctx, 120, 84);
   const ts = minigame.tetris;
   if (!ts || !ts.nextSpec || !MG_STONE_SHAPES[ts.nextSpec.key]) return;
   const spec = ts.nextSpec;
@@ -2088,14 +2192,19 @@ function mgRenderNextCanvas() {
   const bh = (maxY - minY + 1) * cell;
   const ox = Math.floor((120 - bw) / 2);
   const oy = Math.floor((84 - bh) / 2) - (spec.cracked ? 5 : 0);
-  def.cells.forEach(([cx, cy]) => {
-    mgDrawStoneCell(ctx, ox + (cx - minX) * cell, oy + (cy - minY) * cell, cell, pal.color, pal.border, { cracked: spec.cracked });
+  def.cells.forEach(([cx, cy], idx) => {
+    const cellElem = (spec.cellElems && spec.cellElems[idx] && MG_STONE_ELEMENTS[spec.cellElems[idx]]) ? spec.cellElems[idx] : spec.elem;
+    const cellPal = MG_STONE_ELEMENTS[cellElem] || pal;
+    mgDrawStoneCell(ctx, ox + (cx - minX) * cell, oy + (cy - minY) * cell, cell, cellPal.color, cellPal.border, { elem: cellElem, cracked: spec.cracked });
   });
   if (spec.cracked) {
-    ctx.fillStyle = '#f0d89d';
     ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(13,48,37,0.78)';
+    ctx.strokeText('碎沙裂石', 60, 81);
+    ctx.fillStyle = '#fefaf0';
     ctx.fillText('碎沙裂石', 60, 81);
   }
 }
@@ -2106,10 +2215,9 @@ function mgRenderTetrisCanvas() {
   const ctx = mgSetupCanvasSize(canvas, MG_TETRIS_W, MG_TETRIS_H);
   if (!ctx) return;
 
-  ctx.fillStyle = '#1f2825';
-  ctx.fillRect(0, 0, MG_TETRIS_W, MG_TETRIS_H);
+  mgDrawEmeraldBg(ctx, MG_TETRIS_W, MG_TETRIS_H);
 
-  ctx.strokeStyle = 'rgba(244,241,232,0.07)';
+  ctx.strokeStyle = 'rgba(235,255,248,0.18)';
   ctx.lineWidth = 1;
   for (let c = 1; c < MG_TETRIS_COLS; c++) {
     ctx.beginPath();
@@ -2138,10 +2246,12 @@ function mgRenderTetrisCanvas() {
 
   if (ts.current) {
     const p = ts.current;
-    p.cells.forEach(([cx, cy]) => {
+    p.cells.forEach(([cx, cy], idx) => {
       const dr = p.y + cy;
       if (dr >= 0) {
-        mgDrawStoneCell(ctx, (p.x + cx) * MG_TETRIS_CELL, dr * MG_TETRIS_CELL, MG_TETRIS_CELL, p.color, p.border, p);
+        const cellElem = (p.cellElems && p.cellElems[idx] && MG_STONE_ELEMENTS[p.cellElems[idx]]) ? p.cellElems[idx] : p.elem;
+        const cellPal = MG_STONE_ELEMENTS[cellElem] || MG_STONE_ELEMENTS.jade;
+        mgDrawStoneCell(ctx, (p.x + cx) * MG_TETRIS_CELL, dr * MG_TETRIS_CELL, MG_TETRIS_CELL, cellPal.color, cellPal.border, { elem: cellElem, cracked: p.cracked });
       }
     });
   }
@@ -2171,12 +2281,12 @@ function mgRenderTetrisCanvas() {
 
   if (ts.flowStreak >= 2) {
     ctx.save();
-    ctx.fillStyle = 'rgba(166,138,82,0.26)';
-    ctx.strokeStyle = 'rgba(232,207,145,0.75)';
+    ctx.fillStyle = 'rgba(14,44,34,0.74)';
+    ctx.strokeStyle = 'rgba(232,207,145,0.86)';
     ctx.lineWidth = 1;
     ctx.fillRect(10, 10, 112, 24);
     ctx.strokeRect(10.5, 10.5, 111, 23);
-    ctx.fillStyle = '#f5e2ad';
+    ctx.fillStyle = '#f7e6b7';
     ctx.font = 'bold 11.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -3438,7 +3548,7 @@ function mgRenderRules() {
   } else {
     el.innerHTML =
       '<div><b>怎么玩</b>：A/D 或 ←/→ 左右挪，W/↑ 旋转，S/↓ 加速，空格直接落底，P 暂停（无落点虚影）。</div>' +
-      '<div><b>怎么拿分</b>：填满整行就消行拿分，一次同时消多行叠乘加分（每多消 1 行额外 ×1.5）；<b>同色奇石</b>上下左右连成 16 格以上会触发【同脉共振】直接整片消散并加分。</div>' +
+      '<div><b>怎么拿分</b>：填满整行就消行拿分，一次同时消多行叠乘加分（每多消 1 行额外 ×1.5）；<b>同色奇石</b>上下左右连成 16 格以上会触发【同脉共振】直接整片消散并加分（含 30% 双色混拼奇石，需靠旋转与消行拼接同色）。</div>' +
       '<div><b>连击与裂石</b>：连续每块落石都有消行或共振就叠【行云流水】（每连一次额外 +15% 分）；带裂纹的【碎沙裂石】被上方压住或遇消除时会碎成流沙，自动漏进下方空洞填坑，甚至触发连锁消除。</div>' +
       '<div><b>结算</b>：堆到顶就结束，结束后每 10 分换算 1 秒当前内功修炼经验。</div>';
   }
