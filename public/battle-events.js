@@ -323,6 +323,7 @@ function startWhiteRobeStoryBattle() {
   battle.allies = buildAllyTeam(null, true);
   battle.storyBattleId = 'whiteRobe';
   battle.whiteRobe = { heroesJoined: false, xiaRevived: false };
+  if (typeof storyFlags !== 'undefined') storyFlags.whiteRobeRetryReady = true;
   if (typeof initBattleEvents === 'function') initBattleEvents('');
   initBattleStrategy();
   addLog('【剧情】白衣怪人围攻而上，裴文秀刚要有所动作，却是被天残缠上，两人斗得不可开交，无暇他顾。', '');
@@ -331,6 +332,7 @@ function startWhiteRobeStoryBattle() {
   updateBattleUI();
   mainView = 'village';
   renderMainTab();
+  saveGame();
   switchTab('battle');
   battleRunning = true;
   startBattleEngine();
@@ -353,13 +355,6 @@ function buildWhiteRobeEventLines(kind) {
       { speaker: '夏 扑 萤', text: `『谁！也！别！想！伤害我${bs}！』` },
       { speaker: '旁 白', text: '她挣扎着站了起来，浑身血气翻涌。' },
       { speaker: '旁 白', text: '【振奋】夏扑萤满血复活：造成伤害 +50%，受到伤害 -50%，行动速度 +30%。' }
-    ];
-  }
-  if (kind === 'unyielding') {
-    return [
-      { speaker: '旁 白', text: '你眼前一黑，几乎要倒下去。' },
-      { speaker: '旁 白', text: '但一股不服输的念头撑着你，硬生生又站了起来。' },
-      { speaker: '旁 白', text: '【不屈】你重伤倒地，却又凭着一口气硬撑了起来，气血尽复！' }
     ];
   }
   return [];
@@ -402,6 +397,7 @@ function storyBattleInterceptDeath() {
   if (!battle.whiteRobe) battle.whiteRobe = { heroesJoined: false, xiaRevived: false };
   const wr = battle.whiteRobe;
   const pf = playerFighter();
+  if (pf && pf.hp <= 0) return false;
   const xia = (battle.allies || []).find(f => f && f.id === BOND_SPAR_ID);
 
   if (!wr.heroesJoined &&
@@ -415,11 +411,6 @@ function storyBattleInterceptDeath() {
   if (xia && xia.hp <= 0 && !wr.xiaRevived) {
     wr.xiaRevived = true;
     triggerWhiteRobeEvent('revive', () => reviveXiaWithZhenfen(xia));
-    return true;
-  }
-
-  if (pf && pf.hp <= 0) {
-    triggerWhiteRobeEvent('unyielding', () => { player.hp = player.maxHp; });
     return true;
   }
 

@@ -482,6 +482,7 @@ window.DIALOG_TREE = {
 也许是猜到了你的心中所想，她忽然莞尔一笑。
 “兄长多虑了，文秀只是以礼相称而已，你我之间并无什么特别的关系。”`,
     options: [
+      { label: '为何称我为兄长？', next: 'peiAnswerBrother', hide: () => player.gender !== '女' || !!storyFlags.peiAskedBrother },
       { label: '你就是那个破阵的人？', next: 'peiAnswerBreak', hide: () => !!storyFlags.peiAskedBreak },
       { label: '你是莲教的人？', next: 'peiAnswerLotus', hide: () => !!storyFlags.peiAskedLotus },
       {
@@ -495,6 +496,18 @@ window.DIALOG_TREE = {
         hide: () => !(storyFlags.peiAskedBreak && storyFlags.peiAskedLotus)
       }
     ]
+  },
+  peiAnswerBrother: {
+    speaker: '裴 文 秀',
+    setFlag: 'peiAskedBrother',
+    nextOnClick: 'peiChoice',
+    text: () => `“嗯？”
+裴文秀眨了眨眼，嘴角缓缓扬起，露出狡黠的微笑。
+“有什么不好吗。”
+“姊，女兄也，你既比我年长，我称呼你一声兄长，亦不违礼法。”
+“还是说......兄长嫌我愚笨，不肯认我这个妹妹？”
+她故作委屈地瞥向它处，看来这称呼你是无论如何都只能认下了。`,
+    options: []
   },
   peiAnswerBreak: {
     speaker: '裴 文 秀',
@@ -518,6 +531,7 @@ window.DIALOG_TREE = {
     speaker: '裴 文 秀',
     text: () => `“.......”`,
     options: [
+      { label: '为何称我为兄长？', next: 'peiAnswerBrother', hide: () => player.gender !== '女' || !!storyFlags.peiAskedBrother },
       { label: '你就是那个破阵的人？', next: 'peiAnswerBreak', hide: () => !!storyFlags.peiAskedBreak },
       { label: '你是莲教的人？', next: 'peiAnswerLotus', hide: () => !!storyFlags.peiAskedLotus },
       {
@@ -538,6 +552,7 @@ window.DIALOG_TREE = {
 她缓缓收剑，朝你一揖。
 “兄长，多有得罪，还请海涵。”`,
     options: [
+      { label: '为何称我为兄长？', next: 'peiAnswerBrother', hide: () => player.gender !== '女' || !!storyFlags.peiAskedBrother },
       { label: '你就是那个破阵的人？', next: 'peiAnswerBreak', hide: () => !!storyFlags.peiAskedBreak },
       { label: '你是莲教的人？', next: 'peiAnswerLotus', hide: () => !!storyFlags.peiAskedLotus }
     ]
@@ -554,6 +569,7 @@ window.DIALOG_TREE = {
 她认真朝你作揖，眼中多了几许崇拜。
 （裴文秀羁绊 +30）`,
     options: [
+      { label: '为何称我为兄长？', next: 'peiAnswerBrother', hide: () => player.gender !== '女' || !!storyFlags.peiAskedBrother },
       { label: '你就是那个破阵的人？', next: 'peiAnswerBreak', hide: () => !!storyFlags.peiAskedBreak },
       { label: '你是莲教的人？', next: 'peiAnswerLotus', hide: () => !!storyFlags.peiAskedLotus }
     ]
@@ -925,21 +941,10 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
 裴文秀看着你，眼神之中混杂着说不出的意味。
 “我欠你的，实在太多........”`,
     options: [
-      { label: '为何称我为兄长？', next: 'carriagePeiBrother', hide: () => player.gender !== '女' },
       { label: '询问她的事', next: 'carriagePeiAbout' },
       { label: '询问莲教的事', next: 'carriagePeiLotus' },
       { label: '离开', action: 'leave' }
     ]
-  },
-  carriagePeiBrother: {
-    speaker: '裴 文 秀',
-    text: () => `“嗯？”
-裴文秀眨了眨眼，嘴角缓缓扬起，露出狡黠的微笑。
-“有什么不好吗。”
-“姊，女兄也，你既比我年长，我称呼你一声兄长，亦不违礼法。”
-“还是说......兄长嫌我愚笨，不肯认我这个妹妹？”
-她故作委屈地瞥向它处，看来这称呼你是无论如何都只能认下了。`,
-    options: []
   },
   carriagePeiAbout: {
     speaker: '裴 文 秀',

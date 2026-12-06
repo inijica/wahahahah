@@ -798,7 +798,15 @@ function updateXiaPuyingHomeNpc() {
 function updateBuSuzhikeNpc() {
   const el = $('npcBuSuzhike');
   if (!el) return;
-  const show = !!storyFlags.xuanlanLearned && !!storyFlags.homeTalkDone && !storyFlags.peiStoryDone;
+  const show = !!storyFlags.xuanlanLearned && !!storyFlags.homeTalkDone && !storyFlags.peiStoryDone && !storyFlags.whiteRobeRetryReady;
+  el.style.display = show ? '' : 'none';
+}
+
+/* 白衣怪人战败后：留在住处等待玩家重新迎战 */
+function updateWhiteRobeNpc() {
+  const el = $('npcWhiteRobe');
+  if (!el) return;
+  const show = !!storyFlags.whiteRobeRetryReady && !storyFlags.peiStoryDone && !storyFlags.leftVillage;
   el.style.display = show ? '' : 'none';
 }
 
@@ -887,6 +895,7 @@ function renderMainTab() {
   updateFishingBtn();
   updateXiaPuyingHomeNpc();
   updateBuSuzhikeNpc();
+  updateWhiteRobeNpc();
   updatePeiWenxiuHomeNpc();
   updateDepartBtn();
   updateArriveBtn();
@@ -935,11 +944,13 @@ const storyFlags = {
   fishReviewDone: false,
   huomaiLearned: false,
   homeTalkDone: false,
+  peiAskedBrother: false,
   peiAskedBreak: false,
   peiAskedLotus: false,
   peiSparDone: false,
   peiSparWinBond: false,
   peiLeaveBond: false,
+  whiteRobeRetryReady: false,
   peiStoryDone: false,
   peiPostTalkDone: false,
   departUnlocked: false,
@@ -1127,7 +1138,9 @@ function showDialogNode(id) {
   }
   if (node.finishPeiStory && !storyFlags.peiStoryDone) {
     storyFlags.peiStoryDone = true;
+    storyFlags.whiteRobeRetryReady = false;
     updateBuSuzhikeNpc();
+    updateWhiteRobeNpc();
     updatePeiWenxiuHomeNpc();
     saveGame();
     addIntel('天残与孟清秋带着莲教众人离去，裴文秀仍在你的身旁。', '');
@@ -1340,8 +1353,16 @@ $('npcXiaPuying').addEventListener('click', openDialog);
 const buSuzhikeEl = $('npcBuSuzhike');
 if (buSuzhikeEl) {
   buSuzhikeEl.addEventListener('click', () => {
-    if (!storyFlags.xuanlanLearned || !storyFlags.homeTalkDone || storyFlags.peiStoryDone) return;
+    if (!storyFlags.xuanlanLearned || !storyFlags.homeTalkDone || storyFlags.peiStoryDone || storyFlags.whiteRobeRetryReady) return;
     showDialogNode('peiArrive');
+  });
+}
+
+const whiteRobeNpcEl = $('npcWhiteRobe');
+if (whiteRobeNpcEl) {
+  whiteRobeNpcEl.addEventListener('click', () => {
+    if (!storyFlags.whiteRobeRetryReady || storyFlags.peiStoryDone || storyFlags.leftVillage) return;
+    startWhiteRobeStoryBattle();
   });
 }
 
@@ -3371,8 +3392,10 @@ function completeStoryBattleEnd(id, result) {
   } else if (whiteRobeWin) {
     showDialogNode('baiYiVictory');
   } else {
-    /* 白衣怪人围攻理论上是必胜战；万一因放弃等原因退出，从这里重来 */
-    showDialogNode('peiRefuse');
+    storyFlags.whiteRobeRetryReady = true;
+    showDialogNode('end');
+    addIntel('不敌白衣怪人围攻，你暂时退回屋中调息，门外白衣怪人仍虎视眈眈。', 'bad');
+    showToast(wasForfeited ? '暂避锋芒，可点击【白衣怪人】再次迎战' : '你战败了，可点击住处的【白衣怪人】重新迎战');
   }
   saveGame();
 }
@@ -4588,6 +4611,7 @@ function loadGame() {
     updateShutongNpc();
     updateXiaPuyingHomeNpc();
     updateBuSuzhikeNpc();
+    updateWhiteRobeNpc();
     updatePeiWenxiuHomeNpc();
     updateDepartBtn();
     updateArriveBtn();
@@ -4679,11 +4703,13 @@ function resetGame() {
     storyFlags.fishReviewDone = false;
     storyFlags.huomaiLearned = false;
     storyFlags.homeTalkDone = false;
+    storyFlags.peiAskedBrother = false;
     storyFlags.peiAskedBreak = false;
     storyFlags.peiAskedLotus = false;
     storyFlags.peiSparDone = false;
     storyFlags.peiSparWinBond = false;
     storyFlags.peiLeaveBond = false;
+    storyFlags.whiteRobeRetryReady = false;
     storyFlags.peiStoryDone = false;
     storyFlags.peiPostTalkDone = false;
     storyFlags.departUnlocked = false;
@@ -5269,11 +5295,13 @@ $('startBtn').addEventListener('click', () => {
   storyFlags.huomaiLearned = false;
   storyFlags.homeTalkDone = false;
   storyFlags.xuanlanLearned = false;
+  storyFlags.peiAskedBrother = false;
   storyFlags.peiAskedBreak = false;
   storyFlags.peiAskedLotus = false;
   storyFlags.peiSparDone = false;
   storyFlags.peiSparWinBond = false;
   storyFlags.peiLeaveBond = false;
+  storyFlags.whiteRobeRetryReady = false;
   storyFlags.peiStoryDone = false;
   storyFlags.peiPostTalkDone = false;
   storyFlags.departUnlocked = false;
