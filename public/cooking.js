@@ -156,9 +156,9 @@ function calcCookQuality(level, stoveBonus) {
   const L = Math.max(0, Number(level) || 0);
   const C = typeof getTotalComp === 'function' ? Math.max(0, Number(getTotalComp()) || 0) : 0;
   const P = 0.03 * L + 0.001 * C;
-  const R1p = Math.pow(Math.random(), 1.5) * 1.25;
-  const R2p = Math.pow(Math.random(), 1.5) * 1.25;
-  const baodi = Math.max(0, 70 * (P - 0.5));
+  const R1p = 0.25 + Math.pow(Math.random(), 1.5) * 0.625;
+  const R2p = 0.25 + Math.pow(Math.random(), 1.5) * 0.625;
+  const baodi = Math.max(0, 70 * (P - 0.25));
   const E = 1 + 0.01 * L;
   const rawQ = (100 * R1p * (1 + R2p * P) + baodi) * E;
   const daoBonus = typeof getPaodingDaoCookBonus === 'function' ? getPaodingDaoCookBonus() : 0;
