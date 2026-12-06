@@ -2091,7 +2091,7 @@ function mgDuelAddFloat(ink, x, y, text, color = '#f0d89d') {
 
 function mgDuelTakeDamage(ink, msg) {
   const p = ink.player;
-  if (p.invulnTimer > 0 || p.dashIframes > 0) return;
+  if (p.invulnTimer > 0 || p.dashIframes > 0 || p.dashTimer > 0) return;
   ink.focus = Math.max(0, ink.focus - 1);
   ink.streak = 0;
   p.invulnTimer = 0.78;
@@ -2110,8 +2110,8 @@ function mgDuelTakeDamage(ink, msg) {
 function mgDuelTriggerInsight(ink) {
   const p = ink.player;
   p.dashCd = 0;
-  p.invulnTimer = Math.max(p.invulnTimer, 0.45);
-  p.dashIframes = Math.max(p.dashIframes, 0.22);
+  p.invulnTimer = Math.max(p.invulnTimer, 0.65);
+  p.dashIframes = Math.max(p.dashIframes, MG_DUEL_DASH_IFRAMES);
   p.insightTimer = MG_DUEL_INSIGHT_DUR;
   ink.insightFlash = 0.36;
   ink.popupText = '⚡ 识破！闪避刷新 · 2秒内积分 +50%';
@@ -2125,7 +2125,7 @@ function mgDuelDash() {
   const ink = minigame.inkslash;
   if (!ink || minigame.state !== 'PLAYING') return;
   const p = ink.player;
-  if (p.dashCd > 0 || p.dashTimer > 0) return;
+  if (p.dashCd > 0 || p.dashTimer > 0.06) return;
 
   let dx = (minigame.keys.right ? 1 : 0) - (minigame.keys.left ? 1 : 0);
   let dy = (minigame.keys.down ? 1 : 0) - (minigame.keys.up ? 1 : 0);
@@ -2575,10 +2575,6 @@ function mgUpdateInkslash(dt) {
   if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
   if (p.attackCd > 0) p.attackCd = Math.max(0, p.attackCd - dt);
   if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
-  if (p.dashIframes > 0) p.dashIframes = Math.max(0, p.dashIframes - dt);
-  if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
-  if (p.hurtBlinkTimer > 0) p.hurtBlinkTimer = Math.max(0, p.hurtBlinkTimer - dt);
-  if (p.insightTimer > 0) p.insightTimer = Math.max(0, p.insightTimer - dt);
 
   /* 1. 玩家 360° 走位与身法闪避 */
   if (p.dashTimer > 0) {
@@ -2700,11 +2696,11 @@ function mgUpdateInkslash(dt) {
         b.x = atk.startX + (atk.cx - atk.startX) * ratio;
         b.y = atk.startY + (atk.cy - atk.startY) * ratio;
       }
-      if (!atk.perfectDodged && mgDuelCheckAttackHit(atk, p.x, p.y, p.r)) {
-        if (p.dashIframes > 0) {
+      if (!atk.perfectDodged && !atk.dealtDamage && mgDuelCheckAttackHit(atk, p.x, p.y, p.r)) {
+        if (p.dashIframes > 0 || p.dashTimer > 0) {
           atk.perfectDodged = true;
           mgDuelTriggerInsight(ink);
-        } else if (!atk.dealtDamage && p.invulnTimer <= 0) {
+        } else if (p.invulnTimer <= 0) {
           atk.dealtDamage = true;
           mgDuelTakeDamage(ink, `遭【${atk.name}】击中 · 护体 -1`);
           if (minigame.state !== 'PLAYING') return;
@@ -2780,7 +2776,7 @@ function mgUpdateInkslash(dt) {
       continue;
     }
     if (!w.hit && !w.perfectDodged && mgDistPointToSegment(p.x, p.y, prevX, prevY, w.x, w.y) <= w.r + p.r - 3) {
-      if (p.dashIframes > 0) {
+      if (p.dashIframes > 0 || p.dashTimer > 0) {
         w.perfectDodged = true;
         mgDuelTriggerInsight(ink);
       } else if (p.invulnTimer <= 0) {
@@ -2790,6 +2786,12 @@ function mgUpdateInkslash(dt) {
       }
     }
   }
+
+  /* 在受击与识破判定结束后再扣减无敌帧与状态计时，避免按下闪避首帧/末帧漏判 */
+  if (p.dashIframes > 0) p.dashIframes = Math.max(0, p.dashIframes - dt);
+  if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+  if (p.hurtBlinkTimer > 0) p.hurtBlinkTimer = Math.max(0, p.hurtBlinkTimer - dt);
+  if (p.insightTimer > 0) p.insightTimer = Math.max(0, p.insightTimer - dt);
 
   /* 4. 玩家近身自动挥招（严格上限：每秒最多 3 刀） */
   if (p.attackCd <= 0 && Math.hypot(p.x - b.x, p.y - b.y) <= MG_DUEL_ATTACK_RANGE) {
@@ -4971,7 +4973,7 @@ function mgBindEvents() {
           if (!minigame.keys.charge) mgWfBeginCharge();
           minigame.keys.charge = true;
         }
-        else if (minigame.activeGame === 'inkslash') { e.preventDefault(); mgDuelDash(); }
+        else if (minigame.activeGame === 'inkslash') { e.preventDefault(); if (!e.repeat) mgDuelDash(); }
       }
     });
 

@@ -33,7 +33,7 @@ function ensureFarmerTechnique() {
 function getFarmerExpNeed(level) {
   if (typeof getTechniqueExpNeed === 'function') return getTechniqueExpNeed(level);
   const n = Math.max(1, Number(level) || 1);
-  const value = Math.pow(125 + 25 * n * (n - 1), 1 + n / 150);
+  const value = 125 + 25 * n * (n - 1) + 2 * n * (n - 1) * (n - 1);
   return Number.isFinite(value) ? value : Number.MAX_VALUE;
 }
 

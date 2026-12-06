@@ -157,7 +157,7 @@ function getFishingLevel() {
 }
 function getTechniqueExpNeed(level) {
   const n = Math.max(1, Number(level) || 1);
-  const base = Math.pow(125 + 25 * n * (n - 1), 1 + n / 150);
+  const base = 125 + 25 * n * (n - 1) + 2 * n * (n - 1) * (n - 1);
   const red = typeof getDanshengExpNeedReduction === 'function' ? getDanshengExpNeedReduction() : 0;
   const value = base * Math.max(0.1, 1 - red);
   return Number.isFinite(value) ? value : Number.MAX_VALUE;

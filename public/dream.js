@@ -69,18 +69,18 @@ function makeDreamEnemy(name) {
   };
 }
 
-/* 赵家村三杰：NPC 原始属性 ×3（不获得修行成长）
-   另加：命中率 +10%、闪避率 +5%，
-   虚实莫测/延绵不绝/神宁气静各 +10。
+/* 赵家村三杰：NPC 原始属性 ×5（不获得修行成长）
+   另加：命中率 +30%、闪避率 +20%，
+   虚实莫测/延绵不绝/神宁气静各 +20。
    注意：敌方三项判定值 = 悟性/根骨/定力 × 0.5（见 skills.js 的 getEnemySkillValue），
-   因此 +10 点判定需要等效 +20 点对应属性。 */
-const DREAM_THREE_HEROES_MULT = 3;
+   因此 +20 点判定需要等效 +40 点对应属性。 */
+const DREAM_THREE_HEROES_MULT = 5;
 const DREAM_THREE_HEROES_EXTRA = {
-  accuracy: 0.10,
-  evasion: 0.05,
-  xushi: 10,
-  mianmian: 10,
-  shenning: 10
+  accuracy: 0.30,
+  evasion: 0.20,
+  xushi: 20,
+  mianmian: 20,
+  shenning: 20
 };
 
 /* 只按 NPC_DEFS 中配置的原始等级计算，不读取 player.npcLevels 的切磋成长 */
@@ -149,7 +149,7 @@ function makeDreamNpcEnemy(npcId) {
     isSpar: true,
     dreamEnemy: true
   };
-  /* 赵大夫自带的【活脉】被动照旧生效，数值同样计入 ×3 */
+  /* 赵大夫自带的【活脉】被动照旧生效，数值同样计入 ×5 */
   if (def.huomai) {
     enemy.huomaiLayers = 1;
     enemy.huomaiInterval = 5000;
@@ -379,7 +379,7 @@ const DREAM_CHALLENGES = [
       { speaker: '赵 十 二', text: '『十二得令！』' }
     ],
     mechanics: [
-      '赵家村三杰获得【赵家村三杰】增益：全属性 ×3，命中率 +10%、闪避率 +5%、虚实莫测 +10、延绵不绝 +10、神宁气静 +10。'
+      '赵家村三杰获得【赵家村三杰】增益：全属性 ×5，命中率 +30%、闪避率 +20%、虚实莫测 +20、延绵不绝 +20、神宁气静 +20。'
     ],
     notes: [
       '陪伴角色会与你一同入梦参战。',
@@ -465,8 +465,8 @@ const DREAM_CHALLENGES = [
     ],
     specialRewards: [
       { name: '一击制敌', base: 5, apply(amt) { player.bonusYiji = Math.round(((Number(player.bonusYiji) || 0) + amt) * 100) / 100; } },
-      { name: '体魄', base: 35, apply(amt) { player.constitution = Math.round(((Number(player.constitution) || 0) + amt) * 100) / 100; } },
-      { name: '伤害减免', base: 100, apply(amt) { player.bonusDR = Math.round(((Number(player.bonusDR) || 0) + amt) * 100) / 100; } }
+      { name: '体魄', base: 75, apply(amt) { player.constitution = Math.round(((Number(player.constitution) || 0) + amt) * 100) / 100; } },
+      { name: '伤害减免', base: 200, apply(amt) { player.bonusDR = Math.round(((Number(player.bonusDR) || 0) + amt) * 100) / 100; } }
     ],
     specialMilestones: [
       { clearCount: 1, id: 'fangtian', name: '方天画戟法', type: '长兵' },
