@@ -9,13 +9,14 @@ const MG_TETRIS_W = MG_TETRIS_COLS * MG_TETRIS_CELL; // 352
 const MG_TETRIS_H = MG_TETRIS_ROWS * MG_TETRIS_CELL; // 512
 
 /* 踏云落渊 / 铁山横冲 / 对影试招 统一宽画布 450×520 */
+const MG_BASE_SCORE_MULT = 1.15;             // 4 个小游戏基础积分统一提升 15%
 const MG_SHAFT_W = 450;
 const MG_SHAFT_H = 520;
 const MG_SHAFT_CEILING_H = 26;
 const MG_SHAFT_BASE_SCROLL_PX = 42;
 const MG_SHAFT_BASE_JUMP_VY = -360 * Math.sqrt(1.35); // 基础跳跃高度 +35%
 const MG_SHAFT_QI_INTERVAL = 3.5;
-const MG_SHAFT_QI_SCORE_BASE = 5;
+const MG_SHAFT_QI_SCORE_BASE = 5 * MG_BASE_SCORE_MULT;
 const MG_SHAFT_ARROW_BASE_INTERVAL = 5.0;
 const MG_SHAFT_ARROW_BASE_CROSS_SEC = 3.0;
 const MG_SHAFT_ARROW_DEBUFF_SEC = 2.0;
@@ -38,7 +39,7 @@ const MG_WF_BRAKE_SPEED = 220;
 const MG_WF_VAJRA_DUR = 6.0;
 const MG_WF_VAJRA_SCORE_MULT = 1.25;    // 金刚霸体积分加成 25%（×1.25）
 const MG_WF_BELL_RADIUS = 116 * 0.7; // 古铜钟音浪半径减少 30%（81.2）
-const MG_WF_SCORE_MULT = 0.25;       // 基础积分获取减少 75%
+const MG_WF_SCORE_MULT = 0.25 * MG_BASE_SCORE_MULT; // 基础积分倍率（原 0.25 提升 15%）
 const MG_WF_QI_GAIN_MULT = 0.25 * 1.15; // 金刚劲获取倍率（0.2875）
 const MG_WF_HEAL_MULT = 0.65 * 1.25;    // 护体气力恢复倍率（0.8125）
 const MG_WF_SPIKE_BASE_INTERVAL = 7.0;  // 铁蒺藜基础每 7 秒随机生成 1 个（不自动补齐、无数量上限）
@@ -249,7 +250,7 @@ function mgGetTetrisFlowMult(streak) {
 function mgCalcLineClearScore(lines, elapsedSec = minigame.elapsedSec) {
   const n = Math.max(0, Math.floor(Number(lines) || 0));
   if (n <= 0) return 0;
-  return n * 10 * mgGetScoreRate(elapsedSec) * mgGetLineClearCombo(n);
+  return n * 10 * MG_BASE_SCORE_MULT * mgGetScoreRate(elapsedSec) * mgGetLineClearCombo(n);
 }
 
 function mgGetInkStreakMult(streak) {
@@ -615,7 +616,7 @@ function mgTetrisLockAndClear() {
     ts.flowStreak++;
     const flowMult = mgGetTetrisFlowMult(ts.flowStreak);
     const lineScore = totalLines > 0 ? mgCalcLineClearScore(totalLines, minigame.elapsedSec) * flowMult : 0;
-    const resScore = totalResCells > 0 ? totalResCells * 1.5 * mgGetScoreRate(minigame.elapsedSec) * flowMult : 0;
+    const resScore = totalResCells > 0 ? totalResCells * 1.5 * MG_BASE_SCORE_MULT * mgGetScoreRate(minigame.elapsedSec) * flowMult : 0;
     const gained = lineScore + resScore;
     minigame.score += gained;
     ts.flashTimer = 0.22;
@@ -1963,9 +1964,9 @@ function mgUpdateWaterfall(dt) {
     mgWfSpawnRandomTarget(wf, 'spike');
   }
 
-  /* 护体气力随时间消耗（随时间系数每秒提升 2%；冲撞期间损耗减缓，久站不动损耗加快） */
+  /* 护体气力随时间消耗（初始消耗减慢 25%，随时间系数每秒提升 2%；冲撞期间损耗减缓，久站不动损耗加快） */
   const drainTimeMult = mgGetSpeedTimeMult(minigame.elapsedSec, 'waterfall');
-  const baseDrain = (4.2 + minigame.baseSpeed * 1.65) * 0.5 * 1.35 * drainTimeMult;
+  const baseDrain = (4.2 + minigame.baseSpeed * 1.65) * 0.5 * 1.35 * 0.75 * drainTimeMult;
   const stateMult = wf.vajraTimer > 0 ? 0.55
     : wf.state === 'dashing' ? 0.72
     : wf.idleTimer > 2.0 ? 1.45 : 1.0;
@@ -2369,9 +2370,9 @@ function mgDuelPerformPlayerSlash(ink) {
 
   const streakMult = mgGetInkStreakMult(ink.streak);
   const rate = mgGetScoreRate(minigame.elapsedSec);
-  /* 基础积分降低 30%：破绽 0.735、门户大开 1.155、非破绽为破绽的 35%（0.25725） */
-  const vulnBase = 1.05 * 0.7;
-  const staggerBase = 1.65 * 0.7;
+  /* 基础积分在原基础上提升 15% */
+  const vulnBase = 1.05 * 0.7 * MG_BASE_SCORE_MULT;
+  const staggerBase = 1.65 * 0.7 * MG_BASE_SCORE_MULT;
   const normalBase = vulnBase * 0.35;
   const baseMult = isStagger ? staggerBase : (isVuln ? vulnBase : normalBase);
   const gained = baseMult * rate * streakMult * insightMult;
@@ -2415,7 +2416,7 @@ function mgDuelPerformPlayerSlash(ink) {
     if (b.posture >= b.maxPosture) {
       ink.breaks++;
       ink.streak++;
-      const breakBonus = (3.0 * 0.7) * rate * mgGetInkStreakMult(ink.streak);
+      const breakBonus = (3.0 * 0.7 * MG_BASE_SCORE_MULT) * rate * mgGetInkStreakMult(ink.streak);
       minigame.score += breakBonus;
       b.posture = 0;
       b.maxPosture = MG_DUEL_BASE_POSTURE + ink.breaks * 25;
@@ -4224,7 +4225,7 @@ function mgUpdateHUD() {
         ? `×${(mgGetScoreRate() * m).toFixed(2)}（霸体）`
         : `×${mgGetScoreRate().toFixed(2)}`;
     } else if (isShaft) {
-      sRateEl.textContent = `${mgGetScoreRate().toFixed(2)} 分/秒`;
+      sRateEl.textContent = `${(MG_BASE_SCORE_MULT * mgGetScoreRate()).toFixed(2)} 分/秒`;
     } else {
       sRateEl.textContent = `×${mgGetScoreRate().toFixed(2)}`;
     }
@@ -4423,7 +4424,7 @@ function mgLoop(ts) {
   minigame.elapsedSec += dt * elapsedScale;
 
   if (minigame.activeGame === 'shaft') {
-    minigame.score += mgGetScoreRate(minigame.elapsedSec) * dt;
+    minigame.score += MG_BASE_SCORE_MULT * mgGetScoreRate(minigame.elapsedSec) * dt;
     mgUpdateShaft(dt);
   } else if (minigame.activeGame === 'waterfall') {
     mgUpdateWaterfall(dt);
