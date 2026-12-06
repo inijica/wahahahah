@@ -5492,8 +5492,18 @@ function peekLocalSaveSummary() {
 
 function refreshMenuState() {
   const summary = peekLocalSaveSummary();
+  const hasSave = !!summary;
+  const newBtn = $('menuNewGameBtn');
+  if (newBtn) {
+    newBtn.classList.toggle('menu-btn-primary', !hasSave);
+    newBtn.classList.toggle('menu-btn-secondary', hasSave);
+  }
   const loadBtn = $('menuLoadGameBtn');
-  if (loadBtn) loadBtn.disabled = !summary;
+  if (loadBtn) {
+    loadBtn.disabled = !hasSave;
+    loadBtn.classList.toggle('menu-btn-primary', hasSave);
+    loadBtn.classList.toggle('menu-btn-secondary', !hasSave);
+  }
   const metaEl = $('menuSaveMeta');
   if (metaEl) {
     metaEl.textContent = summary

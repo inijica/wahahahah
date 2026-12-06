@@ -1,9 +1,9 @@
 /* 物品、鱼获与蔬果数据（从 game.js 拆出，需在 game.js 之前加载） */
 const FISH_EFFECTS = {
-  jiyu:      { stat: 'root',         baseValue: 0.008, legacyPerWeight: 0.012, label: '根骨' },
-  caoyu:     { stat: 'constitution', baseValue: 0.062, legacyPerWeight: 0.009, label: '体魄' },
-  baitiao:   { stat: 'neiLi',        baseValue: 0.05,  legacyPerWeight: 0.24,  label: '内力' },
-  chilinyu:  { stat: 'neiLi',        baseValue: 0.16,  legacyPerWeight: 0.35,  label: '内力' },
+  jiyu:      { stat: 'root',         baseValue: 0.01,   legacyPerWeight: 0.015,   label: '根骨' },
+  caoyu:     { stat: 'constitution', baseValue: 0.0775, legacyPerWeight: 0.01125, label: '体魄' },
+  baitiao:   { stat: 'neiLi',        baseValue: 0.0625, legacyPerWeight: 0.3,     label: '内力' },
+  chilinyu:  { stat: 'neiLi',        baseValue: 0.2,    legacyPerWeight: 0.4375,  label: '内力' },
   bailingyu: { stat: 'qinggongExp',  baseValue: 207,   label: '轻功经验' },
   xishiban:  { stat: 'constitution', baseValue: 0.096, label: '体魄' },
   hongwei:   { stat: 'neiLi',        baseValue: 0.24,  label: '内力' },
@@ -415,7 +415,7 @@ const COOK_RECIPES = {
     name: '烤鱼',
     desc: '将鱼处理干净后架于火上慢烤。',
     reqDesc: '需求：鱼类 ×1',
-    stoveBonus: 5,
+    stoveBonus: 10,
     duration: 3000
   },
   shuizhuShucai: {
@@ -423,7 +423,7 @@ const COOK_RECIPES = {
     name: '水煮蔬菜',
     desc: '将时蔬入沸水轻焯煮熟，清鲜爽口。',
     reqDesc: '需求：蔬菜 ×1',
-    stoveBonus: 5,
+    stoveBonus: 10,
     duration: 3000
   },
   shucaiDunyu: {
@@ -431,7 +431,7 @@ const COOK_RECIPES = {
     name: '蔬菜炖鱼',
     desc: '鲜鱼与时蔬同锅细煨，二者滋味相融。额外获得 75% 庖丁经验。',
     reqDesc: '需求：鱼类 ×1，蔬菜 ×1',
-    stoveBonus: 5,
+    stoveBonus: 10,
     duration: 3000
   }
 };

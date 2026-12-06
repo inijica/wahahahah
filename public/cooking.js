@@ -52,7 +52,7 @@ function getCookingStoveInfo() {
   }
   const baseBonus = (typeof COOK_RECIPES !== 'undefined' && COOK_RECIPES[cookingState.recipe])
     ? COOK_RECIPES[cookingState.recipe].stoveBonus
-    : 5;
+    : 10;
   return { name: '后山火堆', title: '后 山 · 火 堆 烹 饪', bonus: baseBonus };
 }
 

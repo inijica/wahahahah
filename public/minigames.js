@@ -24,7 +24,7 @@ const MG_SHAFT_ARROW_JUMP_HEIGHT_MULT = 0.65; // 跳跃能力降低 35%
 
 const MG_WF_W = 450;
 const MG_WF_H = 520;
-const MG_WF_BASE_SCORE_MULT = 1.0;
+const MG_WF_BASE_SCORE_MULT = 1.1;
 
 /* 对影试招（招式：1v1 躲红区抓破绽，不能回血，连势不封顶，攻速上限每秒最多 3 刀） */
 const MG_INK_W = 450;
@@ -181,7 +181,7 @@ function mgGetSkillDifficulty(skill) {
 
 function mgGetBaseSpeed(gameKey, difficulty) {
   const d = Number.isFinite(Number(difficulty)) && Number(difficulty) > 0 ? Number(difficulty) : 1.0;
-  if (gameKey === 'tetris') return 1 + d;            // 叠石归元：下坠速度 = 1 + 难度系数
+  if (gameKey === 'tetris') return 1 + d / 1.5;      // 叠石归元：下坠速度 = 基础系数 1 + 武功难度系数 / 1.5
   if (gameKey === 'waterfall') return 0.9 + d * 0.5; // 飞瀑镇岳：基础速度 = 0.9 + 难度系数 × 50%（基础降低 0.1）
   return 1 + d * 0.5;                                // 踏云落渊 / 对影试招：基础速度 = 1 + 难度系数 × 50%
 }
@@ -219,7 +219,7 @@ function mgGetLineClearCombo(lines) {
 
 function mgGetTetrisFlowMult(streak) {
   const s = Math.max(0, Math.floor(Number(streak) || 0));
-  return 1 + Math.max(0, s - 1) * 0.15;
+  return 1 + Math.max(0, s - 1) * 0.30;
 }
 
 function mgCalcLineClearScore(lines, elapsedSec = minigame.elapsedSec) {
@@ -807,13 +807,17 @@ function mgInitShaft() {
 }
 
 function mgShaftSpawnQiOrb(sh) {
+  const r = 12;
   const x = 30 + Math.random() * (MG_SHAFT_W - 60);
   const y = MG_SHAFT_CEILING_H + 46 + Math.random() * (MG_SHAFT_H - MG_SHAFT_CEILING_H - 92);
+  const ang = Math.random() * Math.PI * 2;
+  const spd = 28 + Math.random() * 24;
   sh.qiOrbs.push({
     x,
     y,
-    baseY: y,
-    r: 12,
+    vx: Math.cos(ang) * spd,
+    vy: Math.sin(ang) * spd,
+    r,
     age: 0,
     life: 10.5,
     phase: Math.random() * Math.PI * 2
@@ -1027,7 +1031,26 @@ function mgUpdateShaft(dt) {
     const orb = sh.qiOrbs[i];
     orb.age += dt;
     orb.phase += dt * 3.2;
-    orb.y = orb.baseY + Math.sin(orb.phase) * 5;
+    orb.x += (orb.vx || 0) * dt;
+    orb.y += (orb.vy || 0) * dt;
+    const minX = orb.r + 4;
+    const maxX = MG_SHAFT_W - orb.r - 4;
+    const minY = MG_SHAFT_CEILING_H + orb.r + 4;
+    const maxY = MG_SHAFT_H - orb.r - 4;
+    if (orb.x <= minX) {
+      orb.x = Math.min(maxX, minX + (minX - orb.x));
+      orb.vx = Math.abs(orb.vx || 0);
+    } else if (orb.x >= maxX) {
+      orb.x = Math.max(minX, maxX - (orb.x - maxX));
+      orb.vx = -Math.abs(orb.vx || 0);
+    }
+    if (orb.y <= minY) {
+      orb.y = Math.min(maxY, minY + (minY - orb.y));
+      orb.vy = Math.abs(orb.vy || 0);
+    } else if (orb.y >= maxY) {
+      orb.y = Math.max(minY, maxY - (orb.y - maxY));
+      orb.vy = -Math.abs(orb.vy || 0);
+    }
     if (orb.age >= orb.life) {
       sh.qiOrbs.splice(i, 1);
       continue;
@@ -1276,7 +1299,7 @@ function mgUpdateWaterfall(dt) {
   if (!wf.rock) {
     wf.rockTimer -= dt;
     if (wf.rockTimer <= 0) {
-      const rockHalf = 0.14;
+      const rockHalf = 0.098;
       const aimPos = Math.random() < 0.65 ? wf.pos : wf.coreCenter;
       const minR = Math.max(-0.80, wf.zoneCenter - wf.safeHalf + 0.02);
       const maxR = Math.min(0.80, wf.zoneCenter + wf.safeHalf - 0.02);
@@ -2708,12 +2731,12 @@ function mgRenderWaterfallCanvas() {
         ctx.strokeStyle = '#d4b89c';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(-13, -6);
-        ctx.lineTo(-4, -14);
-        ctx.lineTo(11, -10);
-        ctx.lineTo(14, 4);
-        ctx.lineTo(4, 13);
-        ctx.lineTo(-11, 9);
+        ctx.moveTo(-9, -4);
+        ctx.lineTo(-3, -10);
+        ctx.lineTo(8, -7);
+        ctx.lineTo(10, 3);
+        ctx.lineTo(3, 9);
+        ctx.lineTo(-8, 6);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -3496,7 +3519,6 @@ function mgRenderTouchControls() {
       <button type="button" class="mg-ctrl-btn" data-tap="rotate">↻ 旋转</button>
       <button type="button" class="mg-ctrl-btn" data-hold="down">▼ 加速</button>
       <button type="button" class="mg-ctrl-btn" data-tap="right" data-hold="right">右 ▶</button>
-      <button type="button" class="mg-ctrl-btn mg-ctrl-wide" data-tap="harddrop">⤓ 瞬间落底</button>
     `;
   }
   box.querySelectorAll('button').forEach(btn => {
@@ -3508,7 +3530,6 @@ function mgRenderTouchControls() {
       if (tapAction === 'left') mgTetrisMove(-1, 0);
       else if (tapAction === 'right') mgTetrisMove(1, 0);
       else if (tapAction === 'rotate') mgTetrisRotate();
-      else if (tapAction === 'harddrop') mgTetrisHardDrop();
       else if (tapAction === 'jump') mgShaftJump();
       else if (tapAction === 'dash') mgDuelDash();
       if (holdKey) minigame.keys[holdKey] = true;
@@ -3531,7 +3552,7 @@ function mgRenderRules() {
     el.innerHTML =
       '<div><b>怎么玩</b>：A/D 或 ←/→ 左右走，W/↑/空格 跳跃，S/↓ 加速下坠，P 暂停。</div>' +
       '<div><b>踏板变化</b>：青石最稳；脆竹踩一下就断；疾风会把你往一边吹；青莲踩上去会弹高。每层有 20% 概率刷出 2 个台子，且台子会随时间越来越短（每秒缩 0.25%，最低至 30%）。</div>' +
-      '<div><b>灵气与箭矢</b>：每隔 3.5 秒随机出现一团绿色【灵气】，碰到吸收可加 5×时间倍率 积分；每隔 5 秒会从随机一行射出【箭矢】（速度和频率随时间加快，最高提速 200%），中箭会流血并降低 35% 移速与跳跃，持续 2 秒。</div>' +
+      '<div><b>灵气与箭矢</b>：每隔 3.5 秒随机出现一团缓缓直线游走（碰壁反弹）的绿色【灵气】，碰到吸收可加 5×时间倍率 积分；每隔 5 秒会从随机一行射出【箭矢】（速度和频率随时间加快，最高提速 200%），中箭会流血并降低 35% 移速与跳跃，持续 2 秒。</div>' +
       '<div><b>目标与结算</b>：别撞顶、别坠渊；活着每秒涨分，结束或失败后每 10 分换算 1 秒当前轻功修炼经验。</div>';
   } else if (g === 'waterfall') {
     el.innerHTML =
@@ -3547,9 +3568,9 @@ function mgRenderRules() {
       '<div><b>结算</b>：结束或失败后，每 10 分换算 1 秒当前招式修炼经验。</div>';
   } else {
     el.innerHTML =
-      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右挪，W/↑ 旋转，S/↓ 加速，空格直接落底，P 暂停（无落点虚影）。</div>' +
+      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右挪，W/↑ 旋转，S/↓ 加速，P 暂停（无落点虚影）。</div>' +
       '<div><b>怎么拿分</b>：填满整行就消行拿分，一次同时消多行叠乘加分（每多消 1 行额外 ×1.5）；<b>同色奇石</b>上下左右连成 16 格以上会触发【同脉共振】直接整片消散并加分（含 30% 双色混拼奇石，需靠旋转与消行拼接同色）。</div>' +
-      '<div><b>连击与裂石</b>：连续每块落石都有消行或共振就叠【行云流水】（每连一次额外 +15% 分）；带裂纹的【碎沙裂石】被上方压住或遇消除时会碎成流沙，自动漏进下方空洞填坑，甚至触发连锁消除。</div>' +
+      '<div><b>连击与裂石</b>：连续每块落石都有消行或共振就叠【行云流水】（每连一次额外 +30% 分）；带裂纹的【碎沙裂石】被上方压住或遇消除时会碎成流沙，自动漏进下方空洞填坑，甚至触发连锁消除。</div>' +
       '<div><b>结算</b>：堆到顶就结束，结束后每 10 分换算 1 秒当前内功修炼经验。</div>';
   }
 }
@@ -3890,8 +3911,7 @@ function mgBindEvents() {
         else if (minigame.activeGame === 'shaft') { e.preventDefault(); mgShaftJump(); }
         else if (minigame.activeGame === 'inkslash') { e.preventDefault(); minigame.keys.up = true; }
       } else if (key === ' ' || key === 'Shift' || key === 'j' || key === 'J') {
-        if (key === ' ' && minigame.activeGame === 'tetris') { e.preventDefault(); mgTetrisHardDrop(); }
-        else if (key === ' ' && minigame.activeGame === 'shaft') { e.preventDefault(); mgShaftJump(); }
+        if (key === ' ' && minigame.activeGame === 'shaft') { e.preventDefault(); mgShaftJump(); }
         else if (minigame.activeGame === 'inkslash') { e.preventDefault(); mgDuelDash(); }
       }
     });
