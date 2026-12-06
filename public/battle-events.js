@@ -271,11 +271,11 @@ function finishBattleEventPlayback() {
 
 /* ================= 白衣怪人剧情战事件 ================= */
 
-/* 白衣怪人：在原属性（五狗 ×1.2）基础上再提升 20%（即 ×1.44），招式效果相同且不带连携机制 */
+/* 白衣怪人：体魄 100、速度 0.65、拳掌 135，其余基础属性按五狗 ×1.44，附带特质【诡异步伐】与【不稳定尸人】 */
 function makeWhiteRobeEnemy(index) {
   const s = DREAM_DOG_STATS;
   const M = 1.2 * 1.2;
-  const con = s.con * M;
+  const con = 100;
   const maxHp = Math.round(80 + con * 20);
   const suffix = ['壹', '贰', '叁', '肆', '伍', '陆', '柒'][index] || String(index + 1);
   return {
@@ -284,13 +284,13 @@ function makeWhiteRobeEnemy(index) {
     hp: maxHp,
     maxHp,
     atk: 0,
-    speed: s.speed * M,
+    speed: 0.65,
     con,
     neiLi: s.neiLi * M,
     root: s.root * M,
     comp: s.comp * M,
     luck: s.luck * M,
-    fist: s.fist * M,
+    fist: 135,
     blade: s.blade * M,
     sword: s.sword * M,
     changbing: s.changbing * M,
@@ -299,6 +299,12 @@ function makeWhiteRobeEnemy(index) {
     medicine: s.medicine * M,
     accuracy: s.accuracy * M,
     evasion: s.evasion * M,
+    hpRegen: 100,
+    flatDR: 100,
+    bonusDR: 100,
+    guiyiBufa: true,
+    guiyiXushiReady: false,
+    unstableCorpse: true,
     attack: {
       name: '白衣鬼爪',
       multiplier: s.attackMultiplier,

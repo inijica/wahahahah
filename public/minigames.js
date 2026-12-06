@@ -36,7 +36,9 @@ const MG_WF_MAX_SPEED = 920;
 const MG_WF_CHARGE_TIME = 0.56;
 const MG_WF_READY_SPEED = 120;
 const MG_WF_BRAKE_SPEED = 220;
-const MG_WF_VAJRA_DUR = 6.0;
+const MG_WF_LOW_CHARGE_CUTOFF = 0.45;   // 中高蓄力分界线（>= 0.45 保持原有冲撞强度不变）
+const MG_WF_EMPTY_DASH_PENALTY = 5;     // 空撞未中扣除 5% 护体气力
+const MG_WF_VAJRA_DUR = 5.0;
 const MG_WF_VAJRA_SCORE_MULT = 1.25;    // 金刚霸体积分加成 25%（×1.25）
 const MG_WF_BELL_RADIUS = 116 * 0.7; // 古铜钟音浪半径减少 30%（81.2）
 const MG_WF_SCORE_MULT = 0.25 * MG_BASE_SCORE_MULT; // 基础积分倍率（原 0.25 提升 15%）
@@ -46,11 +48,11 @@ const MG_WF_SPIKE_BASE_INTERVAL = 6.0;  // 铁蒺藜基础每 6 秒随机生成 
 const MG_WF_SPIKE_RATE_PER_SEC = 0.025; // 每秒提升 2.5% 生成速度
 const MG_WF_SPIKE_MAX_RATE = 2.5;       // 生成速度上限 250%
 const MG_WF_TARGETS = {
-  wood:  { name: '木人桩', r: 17, hp: 1, score: 1.4 * 0.95, hitScore: 0,          qi: 13, heal: 2.3, color: '#9c7144' },
-  stone: { name: '青石锁', r: 21, hp: 2, score: 3.4 * 0.90, hitScore: 0.5 * 0.90, qi: 22, heal: 4.2, color: '#6b7e78' },
-  bell:  { name: '古铜钟', r: 20, hp: 1, score: 2.6,        hitScore: 0,          qi: 26, heal: 4.6, color: '#cfa34b' },
-  iron:  { name: '玄铁碑', r: 24, hp: 3, score: 7.0 * 0.80, hitScore: 0.8 * 0.80, qi: 36, heal: 7.5, color: '#455057' },
-  spike: { name: '铁蒺藜', r: 16, hp: 1, score: 5.0 * 0.80, hitScore: 0,          qi: 18, heal: 6.0, color: '#a83c32' }
+  wood:  { name: '木人桩', r: 17, hp: 1, score: 1.4 * 0.95 * 0.80, hitScore: 0,                 qi: 13, heal: 2.3, color: '#9c7144' },
+  stone: { name: '青石锁', r: 21, hp: 2, score: 3.4 * 0.90 * 0.80, hitScore: 0.5 * 0.90 * 0.80, qi: 22, heal: 4.2, color: '#6b7e78' },
+  bell:  { name: '古铜钟', r: 20, hp: 1, score: 2.6,               hitScore: 0,                 qi: 26, heal: 4.6, color: '#cfa34b' },
+  iron:  { name: '玄铁碑', r: 24, hp: 3, score: 7.0 * 0.80 * 0.80, hitScore: 0.8 * 0.80 * 0.80, qi: 36, heal: 7.5, color: '#455057' },
+  spike: { name: '铁蒺藜', r: 16, hp: 1, score: 5.0 * 0.80 * 0.70, hitScore: 0,                 qi: 18, heal: 6.0, color: '#a83c32' }
 };
 
 /* 对影试招（招式：1v1 躲红区抓破绽，不能回血，连势不封顶，攻速上限每秒最多 3 刀） */
@@ -66,8 +68,9 @@ const MG_DUEL_ATTACK_CD = 1 / 3;          // 攻速上限：每秒最多 3 刀
 const MG_DUEL_ATTACK_RANGE = 76;          // 近身自动出招半径
 const MG_DUEL_DASH_DIST = 112;
 const MG_DUEL_DASH_DUR = 0.16;
-const MG_DUEL_DASH_IFRAMES = 0.27;
-const MG_DUEL_DASH_CD = 1.15;
+const MG_DUEL_DASH_IFRAMES = 0.175;       // 闪避无敌/识破判定窗口（0.27 → 0.175，触发难度提升约 35%，仍覆盖完整 0.16s 冲刺）
+const MG_DUEL_DASH_CD = 1.15 / 1.25;      // 闪避恢复速度加快 25%（每层约 0.92 秒）
+const MG_DUEL_DASH_MAX_CHARGES = 2;       // 闪避上限 2 次
 const MG_DUEL_INSIGHT_DUR = 2.0;          // 极限闪避「识破」持续 2 秒
 const MG_DUEL_INSIGHT_MULT = 1.5;         // 「识破」期间积分获取 +50%
 const MG_DUEL_STAGGER_DUR = 2.0;          // 「门户大开」硬直持续 2 秒
@@ -234,7 +237,18 @@ function mgGetSkillExpPerSec(skill, cat) {
 }
 
 function mgGetScoreRate(elapsedSec = minigame.elapsedSec) {
-  return 1 + 0.10 * Math.max(0, Number(elapsedSec) || 0);
+  const t = Math.max(0, Number(elapsedSec) || 0);
+  const baseRate = 0.10;
+  const r10 = baseRate * 0.65; // 10倍后降低 35%
+  const r25 = baseRate * 0.30; // 25倍后再降 35%（原速 30%）
+  const r50 = baseRate * 0.10; // 50倍后原速 10%
+  const t10 = 9 / baseRate;                    // 90s 到达 10x
+  const t25 = t10 + 15 / r10;                  // ~320.77s 到达 25x
+  const t50 = t25 + 25 / r25;                  // ~1154.10s 到达 50x
+  if (t <= t10) return 1 + baseRate * t;
+  if (t <= t25) return 10 + r10 * (t - t10);
+  if (t <= t50) return 25 + r25 * (t - t25);
+  return 50 + r50 * (t - t50);
 }
 
 function mgGetLineClearCombo(lines) {
@@ -260,7 +274,7 @@ function mgGetInkStreakMult(streak) {
 }
 
 function mgGetSpeedTimeMult(elapsedSec = minigame.elapsedSec, gameKey = minigame.activeGame) {
-  const perSec = gameKey === 'waterfall' ? 0.02 : 0.015;
+  const perSec = gameKey === 'waterfall' ? 0.02 : (gameKey === 'inkslash' ? 0.012 : 0.015);
   return 1 + perSec * Math.max(0, Number(elapsedSec) || 0);
 }
 
@@ -1563,6 +1577,40 @@ function mgWfBeginCharge() {
   }
 }
 
+function mgWfGetLaunchSpeed(rawCharge, isVajra = false) {
+  const c = Math.max(0, Math.min(1, Number(rawCharge) || 0));
+  const vajraBoost = isVajra ? 1.24 : 1.0;
+  let baseSpd;
+  if (c >= MG_WF_LOW_CHARGE_CUTOFF) {
+    baseSpd = MG_WF_MIN_SPEED + (MG_WF_MAX_SPEED - MG_WF_MIN_SPEED) * c;
+  } else {
+    const cutoffSpd = MG_WF_MIN_SPEED + (MG_WF_MAX_SPEED - MG_WF_MIN_SPEED) * MG_WF_LOW_CHARGE_CUTOFF;
+    const u = c / MG_WF_LOW_CHARGE_CUTOFF;
+    baseSpd = 175 + (cutoffSpd - 175) * Math.pow(u, 2.5);
+  }
+  return baseSpd * vajraBoost;
+}
+
+function mgWfHandleEmptyDash(wf) {
+  const hadStreak = wf.streak > 0;
+  wf.streak = 0;
+  wf.stability = Math.max(0, wf.stability - MG_WF_EMPTY_DASH_PENALTY);
+  wf.hitFlash = Math.max(wf.hitFlash, 0.26);
+  wf.shake = Math.max(wf.shake, 4.5);
+  mgWfAddFloat(
+    wf,
+    wf.px,
+    wf.py - 18,
+    hadStreak ? `空撞断势 -${MG_WF_EMPTY_DASH_PENALTY}%` : `空撞 -${MG_WF_EMPTY_DASH_PENALTY}%`,
+    '#f29f8f',
+    12.5
+  );
+  wf.popupText = `空撞未中 · 护体气力 -${MG_WF_EMPTY_DASH_PENALTY}%${hadStreak ? ' · 连破重置' : ''}`;
+  wf.popupType = 'bad';
+  wf.popupTimer = 1.05;
+  mgPlayTone(135, 0.12, 'sawtooth', 0.045, 85);
+}
+
 function mgWfLaunch() {
   const wf = minigame.waterfall;
   if (!wf || minigame.state !== 'PLAYING') return;
@@ -1575,15 +1623,20 @@ function mgWfLaunch() {
         wf.popupTimer = 1.1;
       }
     } else {
-      if (wf.streak > 0) {
-        mgWfAddFloat(wf, wf.px, wf.py - 18, '空撞断势', '#e8a293', 12);
+      mgWfHandleEmptyDash(wf);
+      if (wf.stability <= 0) {
+        wf.vx = 0;
+        wf.vy = 0;
+        wf.charging = false;
+        wf.charge = 0;
+        wf.pointerCharging = false;
+        mgTriggerGameOver('护体气力耗尽，铁山势竭');
+        return;
       }
-      wf.streak = 0;
     }
   }
-  const power = Math.max(0.22, Math.min(1, wf.charge));
-  const vajraBoost = wf.vajraTimer > 0 ? 1.24 : 1.0;
-  const spd = (MG_WF_MIN_SPEED + (MG_WF_MAX_SPEED - MG_WF_MIN_SPEED) * power) * vajraBoost;
+  const power = Math.max(0, Math.min(1, wf.charge));
+  const spd = mgWfGetLaunchSpeed(power, wf.vajraTimer > 0);
   wf.vx = Math.cos(wf.aimAngle) * spd;
   wf.vy = Math.sin(wf.aimAngle) * spd;
   wf.launchPower = power;
@@ -1836,9 +1889,10 @@ function mgUpdateWaterfall(dt) {
             }
 
             if (t.type === 'wood') {
-              /* 木人桩：一穿而过，仅略微降速 */
-              wf.vx *= 0.95;
-              wf.vy *= 0.95;
+              /* 木人桩：中高蓄力一穿而过，无/极低蓄力碰撞后大幅衰减 */
+              const woodDrag = (wf.vajraTimer <= 0 && wf.launchPower < 0.28) ? 0.58 : 0.95;
+              wf.vx *= woodDrag;
+              wf.vy *= woodDrag;
               mgWfDestroyTarget(wf, i, false);
               continue;
             }
@@ -1859,7 +1913,23 @@ function mgUpdateWaterfall(dt) {
               continue;
             }
 
-            /* 青石锁 / 玄铁碑：按霸体与蓄力力度判定一击穿透或重撞弹射 */
+            /* 青石锁 / 玄铁碑：无/极低蓄力无法撼动重障，中高蓄力维持原有破防力度 */
+            if (wf.vajraTimer <= 0 && wf.launchPower < 0.25) {
+              wf.px = t.x + nx * (minDist + 1);
+              wf.py = t.y + ny * (minDist + 1);
+              const dot = wf.vx * nx + wf.vy * ny;
+              if (dot < 0) {
+                wf.vx = (wf.vx - 2 * dot * nx) * 0.72;
+                wf.vy = (wf.vy - 2 * dot * ny) * 0.72;
+              }
+              t.hitCd = 0.16;
+              t.flash = 0.12;
+              wf.shake = Math.max(wf.shake, 2.5);
+              mgWfSpawnParticles(wf, t.x + nx * t.r, t.y + ny * t.r, '#b6beb8', 5, 40, 120, 'dust');
+              mgWfAddFloat(wf, t.x, t.y - 8, '蓄力不足', '#cbd5ce', 11);
+              mgPlayTone(160, 0.06, 'sine', 0.03, 110);
+              continue;
+            }
             const dmg = wf.vajraTimer > 0
               ? t.hp
               : (wf.launchPower >= 0.76 && speedNow >= 340 ? 2 : 1);
@@ -1924,10 +1994,7 @@ function mgUpdateWaterfall(dt) {
           wf.popupTimer = 1.1;
         }
       } else {
-        if (wf.streak > 0) {
-          mgWfAddFloat(wf, wf.px, wf.py - 18, '空撞断势', '#e8a293', 12);
-        }
-        wf.streak = 0;
+        mgWfHandleEmptyDash(wf);
       }
       wf.launchHits = 0;
       wf.bounces = 0;
@@ -2022,6 +2089,9 @@ function mgInitInkslash() {
       moveDy: -1,
       attackCd: 0,
       slashSide: 1,
+      dashCharges: MG_DUEL_DASH_MAX_CHARGES,
+      dashMaxCharges: MG_DUEL_DASH_MAX_CHARGES,
+      dashRecharge: 0,
       dashCd: 0,
       dashTimer: 0,
       dashVx: 0,
@@ -2109,12 +2179,14 @@ function mgDuelTakeDamage(ink, msg) {
 
 function mgDuelTriggerInsight(ink) {
   const p = ink.player;
+  p.dashCharges = p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES;
+  p.dashRecharge = 0;
   p.dashCd = 0;
   p.invulnTimer = Math.max(p.invulnTimer, 0.65);
   p.dashIframes = Math.max(p.dashIframes, MG_DUEL_DASH_IFRAMES);
   p.insightTimer = MG_DUEL_INSIGHT_DUR;
   ink.insightFlash = 0.36;
-  ink.popupText = '⚡ 识破！闪避刷新 · 2秒内积分 +50%';
+  ink.popupText = '⚡ 识破！闪避回满 · 2秒内积分 +50%';
   ink.popupTimer = 1.25;
   mgAddInkSparks(p.x, p.y, '#6ee7b7', 16);
   mgDuelAddFloat(ink, p.x, p.y - 18, '⚡ 识破', '#6ee7b7');
@@ -2125,7 +2197,7 @@ function mgDuelDash() {
   const ink = minigame.inkslash;
   if (!ink || minigame.state !== 'PLAYING') return;
   const p = ink.player;
-  if (p.dashCd > 0 || p.dashTimer > 0.06) return;
+  if (p.dashCharges <= 0 || p.dashTimer > 0.06) return;
 
   let dx = (minigame.keys.right ? 1 : 0) - (minigame.keys.left ? 1 : 0);
   let dy = (minigame.keys.down ? 1 : 0) - (minigame.keys.up ? 1 : 0);
@@ -2148,9 +2220,24 @@ function mgDuelDash() {
   p.dashVy = dy * spd;
   p.dashTimer = MG_DUEL_DASH_DUR;
   p.dashIframes = MG_DUEL_DASH_IFRAMES;
-  p.dashCd = MG_DUEL_DASH_CD;
+  p.dashCharges = Math.max(0, p.dashCharges - 1);
+  p.dashCd = p.dashCharges < (p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES)
+    ? Math.max(0, MG_DUEL_DASH_CD - (p.dashRecharge || 0))
+    : 0;
   p.facing = Math.atan2(dy, dx);
   mgPlayTone(440, 0.07, 'sine', 0.045, 620);
+}
+
+function mgDuelGetComboChance(elapsedSec = minigame.elapsedSec) {
+  const t = Math.max(0, Number(elapsedSec) || 0);
+  if (t < 40) return 0;
+  return Math.min(1, 0.20 + ((t - 40) / 110) * 0.80);
+}
+
+function mgDuelGetTripleComboChance(elapsedSec = minigame.elapsedSec) {
+  const t = Math.max(0, Number(elapsedSec) || 0);
+  if (t < 80) return 0;
+  return Math.min(1, 0.25 + ((t - 80) / 120) * 0.75);
 }
 
 function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
@@ -2163,24 +2250,37 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
   b.facing = angleToP;
 
   let type = forcedType;
+  let useTriple = !!(opts && opts.useTriple);
   if (!type) {
-    const pool = ['lunge', 'thrust', 'sweep', 'slam'];
-    if (t >= 18) pool.push('rain');
-    if (t >= 34) pool.push('cross');
-    if (t >= 40) pool.push('thrust_combo');
-    if (t >= 52) pool.push('double_sweep');
-    if (t >= 60) pool.push('mizi');
-    if (t >= 90) pool.push('sword_qi');
+    const comboChance = mgDuelGetComboChance(t);
+    const comboPool = [];
+    if (t >= 40) comboPool.push('thrust_combo');
+    if (t >= 52) comboPool.push('double_sweep');
+    if (t >= 90) comboPool.push('cross');
+
+    let pool;
+    if (comboPool.length > 0 && Math.random() < comboChance) {
+      pool = comboPool;
+    } else {
+      pool = ['lunge', 'thrust', 'sweep', 'slam'];
+      if (t >= 18) pool.push('rain');
+      if (t >= 34 && t < 90) pool.push('cross');
+      if (t >= 60) pool.push('mizi');
+      if (t >= 90) pool.push('sword_qi');
+    }
     const filtered = pool.filter(k => k !== b.lastPattern);
     const pick = filtered.length ? filtered : pool;
     type = pick[Math.floor(Math.random() * pick.length)];
     b.lastPattern = type;
+    if (!opts || typeof opts.useTriple !== 'boolean') {
+      useTriple = Math.random() < mgDuelGetTripleComboChance(t);
+    }
   }
 
-  const speedScale = Math.pow(effSpeed, 0.44) * (1 + Math.min(0.45, t * 0.004));
-  const vulnScale = Math.pow(effSpeed, 0.22) * (1 + Math.min(0.28, t * 0.0022));
+  const speedScale = Math.pow(effSpeed, 0.41) * (1 + Math.min(0.40, t * 0.0028));
+  const vulnScale = Math.pow(effSpeed, 0.21) * (1 + Math.min(0.25, t * 0.0016));
 
-  /* 40 秒起解锁：突刺 + 其他技能的连锁招式（85 秒后升级为三连连锁追击） */
+  /* 40 秒起解锁：突刺 + 其他技能的连锁招式（80 秒起概率升级为三连连锁，200 秒起必定三连） */
   if (type === 'thrust_combo') {
     const leadType = Math.random() < 0.55 ? 'lunge' : 'thrust';
     const followPool = ['sweep', 'slam', 'cross'];
@@ -2195,24 +2295,24 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
       sword_qi: '连锁·裂空剑气'
     };
     const queue = [{ type: followType, name: followNameMap[followType] || '连锁追击' }];
-    if (t >= 85) {
+    if (useTriple) {
       const thirdPool = followPool.filter(k => k !== followType);
       const thirdType = thirdPool[Math.floor(Math.random() * thirdPool.length)] || followType;
       queue.push({ type: thirdType, name: `绝杀·${(followNameMap[thirdType] || '追击').replace('连锁·', '')}` });
     }
     const leadAtk = mgDuelBuildAttack(ink, leadType, { isFollowup: false });
     leadAtk.name = leadType === 'lunge' ? '连诀·疾影折返刺' : '连诀·破军突刺';
-    leadAtk.teleDur = Math.max(0.40, leadAtk.teleDur * 0.90);
+    leadAtk.teleDur = Math.max(0.44, leadAtk.teleDur * 0.92);
     leadAtk.followupQueue = queue;
     return leadAtk;
   }
 
   if (type === 'lunge') {
-    /* 疾影突刺：突刺而出后迅速沿路径折返，范围与速度随时间推移增强 */
-    const dist = 275 + Math.min(75, t * 0.75);
+    /* 疾影突刺：突刺而出后迅速沿路径折返，范围与速度随时间推移温和增强 */
+    const dist = 275 + Math.min(55, t * 0.45);
     const endPos = { x: b.x + Math.cos(angleToP) * dist, y: b.y + Math.sin(angleToP) * dist, r: b.r };
     mgDuelClampArena(endPos, 4);
-    const dur = Math.max(0.38, (isFollowup ? 0.50 : 0.76) / speedScale);
+    const dur = Math.max(0.42, (isFollowup ? 0.54 : 0.78) / speedScale);
     return {
       type: 'thrust',
       isLunge: true,
@@ -2221,37 +2321,37 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
       name: '疾影折返刺',
       x1: b.x, y1: b.y,
       x2: endPos.x, y2: endPos.y,
-      halfW: 19 + Math.min(8, t * 0.065),
+      halfW: 19 + Math.min(6, t * 0.04),
       teleDur: dur,
       strikeDur: 0.25,
-      vulnDur: Math.max(0.72, 1.15 / vulnScale),
+      vulnDur: Math.max(0.76, 1.15 / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
 
   if (type === 'thrust') {
-    const dist = 240 + Math.min(80, t * 0.75);
+    const dist = 240 + Math.min(60, t * 0.45);
     const endPos = { x: b.x + Math.cos(angleToP) * dist, y: b.y + Math.sin(angleToP) * dist, r: b.r };
     mgDuelClampArena(endPos, 4);
-    const dur = Math.max(0.42, (isFollowup ? 0.56 : 0.92) / speedScale);
+    const dur = Math.max(0.46, (isFollowup ? 0.60 : 0.92) / speedScale);
     return {
       type: 'thrust',
       name: '破军突刺',
       x1: b.x, y1: b.y,
       x2: endPos.x, y2: endPos.y,
-      halfW: 22 + Math.min(9, t * 0.075),
+      halfW: 22 + Math.min(6, t * 0.045),
       teleDur: dur,
       strikeDur: 0.18,
-      vulnDur: Math.max(0.74, 1.20 / vulnScale),
+      vulnDur: Math.max(0.78, 1.20 / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'sweep' || type === 'double_sweep') {
     const isDouble = type === 'double_sweep';
-    const isTriple = isDouble && t >= 95;
-    const dur = Math.max(0.40, (isFollowup ? 0.54 : 0.88) / speedScale);
+    const isTriple = isDouble && useTriple;
+    const dur = Math.max(0.44, (isFollowup ? 0.58 : 0.88) / speedScale);
     const followupQueue = isDouble
       ? (isTriple
         ? [{ type: 'sweep', name: '回风三连·二斩' }, { type: 'sweep', name: '回风三连·终斩' }]
@@ -2262,11 +2362,11 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
       name: isTriple ? '回风三连斩' : (isDouble ? '回风二连斩' : '横扫千军'),
       cx: b.x, cy: b.y,
       angle: angleToP,
-      halfArc: 1.24 + Math.min(0.41, t * 0.0036), // 随时间由 ~142° 扩大至 ~189°
-      radius: 138 + Math.min(40, t * 0.34),
+      halfArc: 1.24 + Math.min(0.30, t * 0.0020), // 随时间由 ~142° 温和扩大至 ~176°
+      radius: 138 + Math.min(28, t * 0.20),
       teleDur: dur,
       strikeDur: 0.18,
-      vulnDur: Math.max(0.78, (isDouble || isFollowup ? 1.32 : 1.18) / vulnScale),
+      vulnDur: Math.max(0.82, (isDouble || isFollowup ? 1.32 : 1.18) / vulnScale),
       followupQueue,
       dealtDamage: false,
       perfectDodged: false
@@ -2274,31 +2374,31 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
   }
   if (type === 'slam') {
     const distP = Math.hypot(p.x - b.x, p.y - b.y);
-    const leap = distP > (t >= 45 ? 92 : 115);
+    const leap = distP > (t >= 60 ? 96 : 115);
     const tx = leap ? p.x : b.x;
     const ty = leap ? p.y : b.y;
     const target = { x: tx, y: ty, r: b.r };
     mgDuelClampArena(target, 6);
-    const dur = Math.max(0.46, (isFollowup ? 0.58 : 0.98) / speedScale);
+    const dur = Math.max(0.50, (isFollowup ? 0.62 : 0.98) / speedScale);
     return {
       type: 'slam',
       name: leap ? '踏岳重劈' : '裂地重劈',
       cx: target.x, cy: target.y,
-      radius: 112 + Math.min(36, t * 0.30),
+      radius: 112 + Math.min(26, t * 0.18),
       leapTarget: leap,
       startX: b.x, startY: b.y,
       teleDur: dur,
       strikeDur: 0.20,
-      vulnDur: Math.max(0.76, (isFollowup ? 1.28 : 1.22) / vulnScale),
+      vulnDur: Math.max(0.80, (isFollowup ? 1.28 : 1.22) / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'rain') {
-    const count = t >= 120 ? 7 : (t >= 90 ? 6 : (t >= 60 ? 5 : (t >= 35 ? 4 : 3)));
-    const circR = 44 + Math.min(8, t * 0.07);
+    const count = t >= 140 ? 7 : (t >= 105 ? 6 : (t >= 75 ? 5 : (t >= 45 ? 4 : 3)));
+    const circR = 44 + Math.min(6, t * 0.04);
     const circles = [{ x: p.x, y: p.y, r: circR }];
-    if (t >= 75 && count >= 2) {
+    if (t >= 90 && count >= 2) {
       const pre = { x: p.x + (p.moveDx || 0) * 52, y: p.y + (p.moveDy || 0) * 52, r: circR };
       mgDuelClampArena(pre, 8);
       circles.push({ x: Math.round(pre.x), y: Math.round(pre.y), r: circR });
@@ -2313,79 +2413,87 @@ function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
       }
       circles.push({ x: Math.round(cx), y: Math.round(cy), r: circR });
     }
-    const dur = Math.max(0.50, 1.04 / speedScale);
+    const dur = Math.max(0.54, 1.04 / speedScale);
     return {
       type: 'rain',
       name: '万剑点名',
       circles,
       teleDur: dur,
       strikeDur: 0.20,
-      vulnDur: Math.max(0.74, 1.14 / vulnScale),
+      vulnDur: Math.max(0.78, 1.14 / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'mizi') {
-    /* 60 秒起解锁：米字斩（横竖 + 两斜共 4 道全穿剑痕，随时间加宽加速并出现斜角变阵） */
+    /* 60 秒起解锁：米字斩（横竖 + 两斜共 4 道全穿剑痕，随时间温和加宽） */
     const extraT = Math.max(0, t - 60);
-    const dur = Math.max(0.56, (isFollowup ? 0.72 : 1.16) / speedScale);
+    const dur = Math.max(0.60, (isFollowup ? 0.76 : 1.16) / speedScale);
     const tilt = (opts && typeof opts.forcedAngle === 'number')
       ? opts.forcedAngle
-      : (t >= 100 && Math.random() < 0.5 ? Math.PI / 8 : 0);
+      : (t >= 115 && Math.random() < 0.5 ? Math.PI / 8 : 0);
     return {
       type: 'mizi',
       name: '八方米字斩',
       cx: b.x, cy: b.y,
       angle: tilt,
-      halfW: 14 + Math.min(5, extraT * 0.08),
+      halfW: 14 + Math.min(4, extraT * 0.045),
       len: 460,
       teleDur: dur,
       strikeDur: 0.20,
-      vulnDur: Math.max(0.78, (isFollowup ? 1.30 : 1.24) / vulnScale),
+      vulnDur: Math.max(0.82, (isFollowup ? 1.30 : 1.24) / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'sword_qi') {
-    /* 90 秒起解锁：挥出扇形裂空剑气（120 秒后升级为五道重剑气） */
+    /* 90 秒起解锁：挥出扇形裂空剑气（135 秒后升级为五道重剑气） */
     const extraT = Math.max(0, t - 90);
-    const dur = Math.max(0.44, (isFollowup ? 0.56 : 0.92) / speedScale);
-    const fiveWaves = t >= 120;
+    const dur = Math.max(0.48, (isFollowup ? 0.60 : 0.92) / speedScale);
+    const fiveWaves = t >= 135;
     return {
       type: 'sword_qi',
       name: fiveWaves ? '五绝裂空剑气' : '裂空剑气',
       cx: b.x, cy: b.y,
       angle: angleToP,
-      halfArc: 0.92 + Math.min(0.28, extraT * 0.0045),
-      radius: 96 + Math.min(26, extraT * 0.4),
+      halfArc: 0.92 + Math.min(0.20, extraT * 0.0028),
+      radius: 96 + Math.min(20, extraT * 0.24),
       waveAngles: fiveWaves ? [-0.56, -0.28, 0, 0.28, 0.56] : [-0.36, 0, 0.36],
-      waveSpeed: 295 + effSpeed * 45 + Math.min(80, extraT * 1.1),
+      waveSpeed: 295 + effSpeed * 40 + Math.min(55, extraT * 0.65),
       waveRadius: fiveWaves ? 18 : 16,
       wavesSpawned: false,
       teleDur: dur,
       strikeDur: 0.18,
-      vulnDur: Math.max(0.76, (isFollowup ? 1.28 : 1.20) / vulnScale),
+      vulnDur: Math.max(0.80, (isFollowup ? 1.28 : 1.20) / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
-  /* cross: 十字纵横斩（75 秒后变为错位十×连环斩） */
+  /* cross: 十字纵横斩（90 秒后变为错位十×连环斩，配合三连概率可演变为十字三连斩） */
   const baseAng = (opts && typeof opts.forcedAngle === 'number')
     ? opts.forcedAngle
     : (Math.random() < 0.5 ? 0 : Math.PI / 4);
-  const dur = Math.max(0.46, (isFollowup ? 0.60 : 1.00) / speedScale);
-  const doubleCross = !isFollowup && t >= 75;
+  const dur = Math.max(0.50, (isFollowup ? 0.64 : 1.00) / speedScale);
+  const doubleCross = !isFollowup && t >= 90;
+  const tripleCross = doubleCross && useTriple;
+  const crossQueue = !doubleCross ? []
+    : (tripleCross
+      ? [
+        { type: 'cross', name: '十字连环·变阵', forcedAngle: baseAng + Math.PI / 4 },
+        { type: 'cross', name: '十字三连·绝阵', forcedAngle: baseAng + Math.PI / 8 }
+      ]
+      : [{ type: 'cross', name: '十字连环·变阵', forcedAngle: baseAng + Math.PI / 4 }]);
   return {
     type: 'cross',
-    name: doubleCross ? '十字连环斩' : '十字纵横斩',
+    name: tripleCross ? '十字三连斩' : (doubleCross ? '十字连环斩' : '十字纵横斩'),
     cx: b.x, cy: b.y,
     angle: baseAng,
-    halfW: 20 + Math.min(8, t * 0.065),
+    halfW: 20 + Math.min(6, t * 0.04),
     len: 460,
     teleDur: dur,
     strikeDur: 0.19,
-    vulnDur: Math.max(0.76, (isFollowup || doubleCross ? 1.28 : 1.20) / vulnScale),
-    followupQueue: doubleCross ? [{ type: 'cross', name: '十字连环·变阵', forcedAngle: baseAng + Math.PI / 4 }] : [],
+    vulnDur: Math.max(0.80, (isFollowup || doubleCross ? 1.28 : 1.20) / vulnScale),
+    followupQueue: crossQueue,
     dealtDamage: false,
     perfectDodged: false
   };
@@ -2434,7 +2542,7 @@ function mgDuelCheckAttackHit(atk, px, py, pr) {
 function mgDuelSpawnAmbientWave(ink) {
   const effSpeed = mgGetEffectiveSpeed();
   const t = minigame.elapsedSec || 0;
-  const warnDur = Math.max(0.46, 0.65 - Math.max(0, t - 45) * 0.0025);
+  const warnDur = Math.max(0.50, 0.68 - Math.max(0, t - 55) * 0.0015);
   const spawnOne = forcedSide => {
     const side = typeof forcedSide === 'number' ? forcedSide : Math.floor(Math.random() * 4);
     let x, y, dx, dy;
@@ -2463,7 +2571,7 @@ function mgDuelSpawnAmbientWave(ink) {
       x, y,
       dx: dx / len,
       dy: dy / len,
-      speed: 210 + effSpeed * 38 + Math.min(90, t * 0.45),
+      speed: 205 + effSpeed * 32 + Math.min(65, t * 0.28),
       r: 15,
       hit: false,
       perfectDodged: false
@@ -2471,11 +2579,11 @@ function mgDuelSpawnAmbientWave(ink) {
   };
   const firstSide = Math.floor(Math.random() * 4);
   spawnOne(firstSide);
-  if (t >= 105 && Math.random() < 0.55) {
+  if (t >= 120 && Math.random() < 0.45) {
     spawnOne((firstSide + 1 + Math.floor(Math.random() * 3)) % 4);
   }
-  const timePressure = 1 + Math.max(0, t - 45) * 0.008;
-  ink.waveTimer = Math.max(2.1, 6.4 / (Math.pow(effSpeed, 0.42) * timePressure));
+  const timePressure = 1 + Math.max(0, t - 55) * 0.0045;
+  ink.waveTimer = Math.max(2.5, 6.5 / (Math.pow(effSpeed, 0.36) * timePressure));
 }
 
 function mgDuelPerformPlayerSlash(ink) {
@@ -2574,7 +2682,21 @@ function mgUpdateInkslash(dt) {
   if (ink.popupTimer > 0) ink.popupTimer = Math.max(0, ink.popupTimer - dt);
   if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
   if (p.attackCd > 0) p.attackCd = Math.max(0, p.attackCd - dt);
-  if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+  const maxDashCharges = p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES;
+  if (p.dashCharges < maxDashCharges) {
+    p.dashRecharge = (p.dashRecharge || 0) + dt;
+    while (p.dashRecharge >= MG_DUEL_DASH_CD && p.dashCharges < maxDashCharges) {
+      p.dashRecharge -= MG_DUEL_DASH_CD;
+      p.dashCharges++;
+    }
+    if (p.dashCharges >= maxDashCharges) {
+      p.dashRecharge = 0;
+    }
+    p.dashCd = p.dashCharges < maxDashCharges ? Math.max(0, MG_DUEL_DASH_CD - p.dashRecharge) : 0;
+  } else {
+    p.dashRecharge = 0;
+    p.dashCd = 0;
+  }
 
   /* 1. 玩家 360° 走位与身法闪避 */
   if (p.dashTimer > 0) {
@@ -2621,7 +2743,7 @@ function mgUpdateInkslash(dt) {
     const dy = p.y - b.y;
     const dist = Math.hypot(dx, dy) || 1;
     b.facing = Math.atan2(dy, dx);
-    const chaseSpd = 98 + Math.min(130, effSpeed * 28 + tElapsed * 0.45);
+    const chaseSpd = 100 + Math.min(120, effSpeed * 27 + tElapsed * 0.32);
     if (dist > 78) {
       b.x += (dx / dist) * chaseSpd * dt;
       b.y += (dy / dist) * chaseSpd * dt;
@@ -2732,13 +2854,13 @@ function mgUpdateInkslash(dt) {
   } else if (b.state === 'vuln') {
     if (b.timer <= 0) {
       b.state = 'chase';
-      b.timer = Math.max(0.18, 0.68 / (Math.pow(effSpeed, 0.34) * (1 + Math.min(0.4, tElapsed * 0.003))));
+      b.timer = Math.max(0.22, 0.68 / (Math.pow(effSpeed, 0.32) * (1 + Math.min(0.34, tElapsed * 0.0022))));
       b.maxTimer = b.timer;
     }
   } else if (b.state === 'stagger') {
     if (b.timer <= 0) {
       b.state = 'chase';
-      b.timer = Math.max(0.22, 0.62 / (Math.pow(effSpeed, 0.28) * (1 + Math.min(0.35, tElapsed * 0.0025))));
+      b.timer = Math.max(0.24, 0.64 / (Math.pow(effSpeed, 0.28) * (1 + Math.min(0.30, tElapsed * 0.0018))));
       b.maxTimer = b.timer;
     }
   }
@@ -3548,7 +3670,10 @@ function mgRenderWaterfallCanvas() {
     if (wf.state === 'aim' || wf.charging || (wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) < MG_WF_BRAKE_SPEED)) {
       const ray = mgWfTraceAimRay(wf.px, wf.py, wf.aimAngle);
       const pwr = wf.charging ? wf.charge : 0.35;
-      const maxLen = 115 + pwr * 155;
+      const spdNorm = wf.charging
+        ? (mgWfGetLaunchSpeed(wf.charge, false) - 175) / (MG_WF_MAX_SPEED - 175)
+        : 0.35;
+      const maxLen = 72 + Math.max(0, spdNorm) * 198;
       const seg1 = Math.min(ray.tHit, maxLen);
       const ex1 = wf.px + Math.cos(wf.aimAngle) * seg1;
       const ey1 = wf.py + Math.sin(wf.aimAngle) * seg1;
@@ -3969,13 +4094,14 @@ function mgRenderInkslashCanvas() {
   ctx.textAlign = 'left';
   ctx.fillText(b.state === 'stagger' ? '门户大开！全力抢攻' : `宗师架势 ${Math.round(postureRatio * 100)}%`, barX + 4, barY + 5);
 
-  const dashReady = p.dashCd <= 0;
+  const maxDashCharges = p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES;
+  const dashFull = p.dashCharges >= maxDashCharges;
   ctx.textAlign = 'right';
-  ctx.fillStyle = p.insightTimer > 0 ? '#6ee7b7' : (dashReady ? '#93c5fd' : 'rgba(244,241,232,0.45)');
+  ctx.fillStyle = p.insightTimer > 0 ? '#6ee7b7' : (p.dashCharges > 0 ? '#93c5fd' : 'rgba(244,241,232,0.45)');
   ctx.font = 'bold 11px system-ui, sans-serif';
   const dashTxt = p.insightTimer > 0
     ? `⚡ 识破 +50%分 (${p.insightTimer.toFixed(1)}s)`
-    : (dashReady ? '闪避就绪 [空格]' : `闪避冷却 ${p.dashCd.toFixed(1)}s`);
+    : (dashFull ? `闪避 ${maxDashCharges}/${maxDashCharges} [空格]` : `闪避 ${p.dashCharges}/${maxDashCharges} (${p.dashCd.toFixed(1)}s)`);
   ctx.fillText(dashTxt, MG_INK_W - 18, barY + 5);
 
   /* ===== 擂台内剪裁区域 ===== */
@@ -4303,6 +4429,37 @@ function mgRenderInkslashCanvas() {
 
   ctx.restore(); // 结束擂台剪裁
 
+  /* 玩家操控圆球下方的双格闪避小能量条（置于剪裁外，贴底边时也完整可见） */
+  {
+    const maxC = p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES;
+    const segW = 14;
+    const segH = 4.5;
+    const gap = 3;
+    const totalW = maxC * segW + (maxC - 1) * gap;
+    const startX = Math.max(arenaX, Math.min(arenaX + arenaW - totalW, p.x - totalW / 2));
+    const barTop = Math.min(MG_INK_H - segH - 4, p.y + p.r + 6);
+    const rechargeRatio = Math.max(0, Math.min(1, (p.dashRecharge || 0) / MG_DUEL_DASH_CD));
+    ctx.save();
+    for (let i = 0; i < maxC; i++) {
+      const sx = startX + i * (segW + gap);
+      ctx.fillStyle = 'rgba(15, 23, 20, 0.82)';
+      ctx.fillRect(sx, barTop, segW, segH);
+      if (i < p.dashCharges) {
+        ctx.fillStyle = p.insightTimer > 0 ? '#6ee7b7' : '#7dd3fc';
+        ctx.fillRect(sx, barTop, segW, segH);
+      } else if (i === p.dashCharges && rechargeRatio > 0) {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.62)';
+        ctx.fillRect(sx, barTop, segW * rechargeRatio, segH);
+      }
+      ctx.strokeStyle = i < p.dashCharges
+        ? (p.insightTimer > 0 ? 'rgba(167,243,208,0.9)' : 'rgba(186,230,253,0.85)')
+        : 'rgba(229,210,164,0.38)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(sx + 0.4, barTop + 0.4, segW - 0.8, segH - 0.8);
+    }
+    ctx.restore();
+  }
+
   if (ink.insightFlash > 0) {
     ctx.strokeStyle = `rgba(110,231,183,${Math.min(0.7, ink.insightFlash * 1.9)})`;
     ctx.lineWidth = 6;
@@ -4567,14 +4724,14 @@ function mgRenderRules() {
   } else if (g === 'waterfall') {
     el.innerHTML =
       '<div><b>怎么玩</b>：在画布上<b>指向目标并按住蓄力、松手撞出</b>（也可用 A/D 或 ←/→ 转向，W/↑ 锁定最近目标，按住<b>空格/J</b>蓄力松手冲撞；<b>移动过程中也能随时蓄力、松手弹出改向</b>），P 暂停。</div>' +
-      '<div><b>各色阵桩</b>：<b>木人桩</b>一撞即穿、适合直线连穿；<b>青石锁</b>（2血）与<b>玄铁碑</b>（3血）轻撞会借力弹射，高蓄力或霸体可重创破防；<b>古铜钟</b>撞响后炸出大范围音浪震碎周围木桩与铁刺（对石锁、玄铁碑仅扣减 1 血）。</div>' +
-      '<div><b>连破与金刚霸体</b>：单次冲撞连穿多桩、借墙折返都会叠高分并回复护体气力；攒满【金刚劲】自动开启 6 秒<b>金刚霸体</b>（速度暴涨、积分 ×1.25、一撞粉碎所有重碑与红刺【铁蒺藜】！）。常态撞上铁蒺藜会扣 15% 气力并断连。</div>' +
+      '<div><b>蓄力与阵桩</b>：无蓄力或极低蓄力撞击距离短、力道弱且无法撼动石锁/玄铁碑，<b>中高蓄力</b>才具备完整冲撞与穿破威力；<b>木人桩</b>适合直线连穿；<b>青石锁</b>（2血）与<b>玄铁碑</b>（3血）高蓄力或霸体可重创破防；<b>古铜钟</b>撞响后炸出音浪震碎周围木桩与铁刺（对石锁、玄铁碑仅扣 1 血）。</div>' +
+      '<div><b>连破与金刚霸体</b>：单次冲撞连穿多桩、借墙折返都会叠高分并回复护体气力；攒满【金刚劲】自动开启 5 秒<b>金刚霸体</b>（速度暴涨、积分 ×1.25、一撞粉碎所有重碑与红刺【铁蒺藜】！）。<b>空撞</b>未击中任何目标会扣除 <b>5% 护体气力</b>并断连，常态撞上铁蒺藜会扣 15% 气力并断连。</div>' +
       '<div><b>结算</b>：护体气力随时间消耗，需主动连撞破阵维系；气力耗尽结束，每 10 分换算 1 秒当前外功修炼经验。</div>';
   } else if (g === 'inkslash') {
     el.innerHTML =
-      '<div><b>怎么玩</b>：WASD 或方向键（也可在画布上按住拖动）走位，按<b>空格</b>（或 Shift / J）瞬步闪避，靠近宗师会自动出剑砍他（每秒最多 3 刀），P 暂停。</div>' +
-      '<div><b>躲招与识破</b>：看到地面红区就赶紧躲开；用闪避贴着红招躲过去会触发【识破】，立刻刷新闪避并在 2 秒内所有攻击多拿 50% 积分。共 4 点护体，被打中扣 1 点并断连击，<b>不能回血</b>，扣光就输。</div>' +
-      '<div><b>宗师变招</b>：初战即有突刺折返的【疾影折返刺】与破军突刺/横扫/重劈；随时间推移，宗师出招速度、范围与连击都会不断增强；40 秒后解锁【突刺+其他招式】连锁追击；60 秒后新增【八方米字斩】；90 秒后宗师会挥出扇形【裂空剑气】。</div>' +
+      '<div><b>怎么玩</b>：WASD 或方向键（也可在画布上按住拖动）走位，按<b>空格</b>（或 Shift / J）瞬步闪避（最多可积存 2 次，圆球下方显示能量条），靠近宗师会自动出剑砍他（每秒最多 3 刀），P 暂停。</div>' +
+      '<div><b>躲招与识破</b>：看到地面红区就赶紧躲开；用闪避贴着红招躲过去会触发【识破】，立刻回满闪避并在 2 秒内所有攻击多拿 50% 积分。共 4 点护体，被打中扣 1 点并断连击，<b>不能回血</b>，扣光就输。</div>' +
+      '<div><b>宗师变招</b>：初战即有突刺折返的【疾影折返刺】与破军突刺/横扫/重劈；随时间推移，宗师出招速度、范围与连击概率都会逐步提高（40 秒起解锁连锁追击，80 秒起概率使出三连击，150 秒起必定连击，200 秒起必定三连击）；60 秒后新增【八方米字斩】；90 秒后宗师会挥出扇形【裂空剑气】。</div>' +
       '<div><b>怎么拿高分</b>：平时贴身砍也能拿分，但只有破绽时的 35%；等宗师收招亮起金圈【破绽】时冲上去砍分最高，每抓到一轮破绽还会叠一层【连势】（每层多加 10% 积分，<b>不封顶</b>）。打满上方黄色进度条会让宗师【门户大开】愣住 2 秒，趁机猛砍拿大把积分。</div>' +
       '<div><b>结算</b>：结束或失败后，每 10 分换算 1 秒当前招式修炼经验。</div>';
   } else {

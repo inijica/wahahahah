@@ -87,6 +87,12 @@ function fighterTraitsText(f) {
   if (f.guishenActive) {
     traits.push('【鬼神】吸血 35% · 50%反击 · 一击制敌 +100');
   }
+  if (f.guiyiBufa) {
+    traits.push('【诡异步伐】闪避率 +20% · 闪避后下次行动必发虚实莫测');
+  }
+  if (f.unstableCorpse) {
+    traits.push('【不稳定尸人】每秒回血 100 · 减伤 +100 · 30%概率改攻随机友军');
+  }
   if (Array.isArray(f.traits) && f.traits.length) {
     f.traits.forEach(t => { if (t) traits.push(String(t)); });
   }
@@ -190,6 +196,9 @@ function fighterStateNotes(f) {
   }
   if (f.lubuJinshen) {
     notes.push('虎牢金身（下次受伤 -35%）');
+  }
+  if (f.guiyiXushiReady) {
+    notes.push('诡异步伐（下次必发虚实莫测）');
   }
   if (f.confused) notes.push('混乱');
   if (f.vulnerable) notes.push('破防');

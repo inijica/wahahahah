@@ -12,8 +12,8 @@ const DAXUE_NEILI_DOWN = 0.5;
 /* 【思退】：九思剑法每次使用后叠一层，上限 9 层，每层闪避 +5% */
 const JIUSI_SITUI_MAX = 9;
 const JIUSI_SITUI_EVA = 0.05;
-/* 【流血】：每层每秒流失的气血 */
-const BLEED_DAMAGE_PER_STACK_PER_SEC = 2;
+/* 【流血】：每层每秒流失的基础气血（受伤害减免与体魄减伤影响） */
+const BLEED_DAMAGE_PER_STACK_PER_SEC = 20;
 /* 【诡异毒素】：每层每秒流失的气血（对超大型白衣怪人转为等量回血） */
 const WEIRD_POISON_PER_STACK_PER_SEC = 10;
 
@@ -477,7 +477,7 @@ function fighterAccuracy(f) {
   return Math.max(0, base + taiyiAcc + lubuJishiAcc);
 }
 
-/* 有效闪避：含【思退】、【太乙】、【遁影】、【冯虚御风】、【山君】50重满层 */
+/* 有效闪避：含【思退】、【太乙】、【遁影】、【冯虚御风】、【山君】50重满层、【诡异步伐】 */
 function fighterEvasion(f) {
   if (!f) return 0;
   const base = f.isPlayer ? (getEvasionRate() + (Number(f.bondEvasionBonus) || 0)) : (Number(f.evasion) || 0);
@@ -486,7 +486,8 @@ function fighterEvasion(f) {
   const dunying = f.taiyiEvaBuff ? 1 : 0;
   const fengxu = (Number(f.fengxuLayers) || 0) * (typeof FENGXU_EVA_PER_LAYER === 'number' ? FENGXU_EVA_PER_LAYER : 0.10);
   const shanjunFull = ((Number(f.shanjunLevel) || 0) >= 50 && (Number(f.shanjunLayers) || 0) >= SHANJUN_MAX_LAYERS) ? 0.35 : 0;
-  return Math.max(0, base + situi + taiyiEva + dunying + fengxu + shanjunFull);
+  const guiyi = f.guiyiBufa ? 0.20 : 0;
+  return Math.max(0, base + situi + taiyiEva + dunying + fengxu + shanjunFull + guiyi);
 }
 
 function fighterXushiPoints(f) {
@@ -692,6 +693,10 @@ function resolveAttackXiejin(defender, attacker) {
 
 function handleDefenderDodgeSkills(defender) {
   if (!defender || defender.hp <= 0) return;
+  if (defender.guiyiBufa && !defender.guiyiXushiReady) {
+    defender.guiyiXushiReady = true;
+    addLog(`【诡异步伐】${defender.isPlayer ? '你' : defender.name}身法飘忽避开来袭，下一次行动必定触发【虚实莫测】！`, '');
+  }
   if ((Number(defender.shanjunLevel) || 0) >= 30 && (Number(defender.shanjunLayers) || 0) >= 1) {
     grantShanjunStack(defender, 1);
   }
@@ -794,13 +799,14 @@ function consumeLingxuFirstDodge(target, attacker, hitsCount) {
 }
 
 /* 己方（主角或同伴）受到敌方攻击时的闪避与增伤判定。 */
-function resolveAllyDodge(attacker, target) {
+function resolveAllyDodge(attacker, target, opts) {
   const baseAcc = fighterAccuracy(attacker);
   const isPlayerT = !!target.isPlayer;
   const eva = fighterEvasion(target);
   const atkXushi = fighterXushiPoints(attacker);
   const defXushi = fighterXushiPoints(target);
-  const enemyXushi = Math.random() < Math.min(1, Math.max(0, (atkXushi - defXushi / 2) * 0.01));
+  const forceXushi = !!(opts && opts.forceXushi);
+  const enemyXushi = forceXushi || Math.random() < Math.min(1, Math.max(0, (atkXushi - defXushi / 2) * 0.01));
   let acc = baseAcc;
   let overflow = 0;
   if (enemyXushi) {
@@ -1319,7 +1325,9 @@ function performStrike(opts) {
 
   const atkXushi = pf ? fighterXushiPoints(pf) : getXushiPoints();
   const defXushi = fighterXushiPoints(initialTarget);
-  const xushi = Math.random() < Math.min(1, Math.max(0, atkXushi - defXushi / 2) * 0.01);
+  const forceXushi = !!(pf && pf.guiyiXushiReady);
+  if (pf && pf.guiyiXushiReady) pf.guiyiXushiReady = false;
+  const xushi = forceXushi || Math.random() < Math.min(1, Math.max(0, atkXushi - defXushi / 2) * 0.01);
   const baseAcc = pf ? fighterAccuracy(pf) : getAccuracyRate();
   let acc = baseAcc;
   let xuriOverflow = 0;
@@ -1355,6 +1363,7 @@ function performStrike(opts) {
   let absorbedTotal = 0;
   let yuxuAbsorbedTotal = 0;
   const touched = new Map();
+  const dodgedTargets = new Set();
   const kills = [];
 
   let anyZhuxieCut = false;
@@ -1368,7 +1377,7 @@ function performStrike(opts) {
     const e = cur;
     const isChuanzhenHit = fangtianExtraChuanzhen && i === stats.hits;
     const hitChance = sureHit ? 1 : calcHitChance(acc, fighterEvasion(e));
-    if (Math.random() >= hitChance) { missSegments++; continue; }
+    if (Math.random() >= hitChance) { missSegments++; dodgedTargets.add(e); continue; }
     const segMult = isChuanzhenHit ? 0.40 : stats.multiplier;
     let dmg = opts.calcDamage(segMult, effectMultiplier, e, { fangtianJinshenBoost });
     if (xuriOverflow > 0) dmg *= (1 + xuriOverflow);
@@ -1554,6 +1563,9 @@ function performStrike(opts) {
     damageApplied: segmentDamage,
     isCounter: !!opts.isCounter
   });
+  for (const dt of dodgedTargets) {
+    if (dt && dt !== initialTarget && dt.hp > 0) handleDefenderDodgeSkills(dt);
+  }
 
   if (typeof storyBattleAfterAttack === 'function') {
     storyBattleAfterAttack({
@@ -1687,6 +1699,8 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
   const defenderHadLubuJinshen = !!target.lubuJinshen;
   const scale = Number(opts && opts.scale) > 0 ? Number(opts.scale) : 1;
+  const forceXushi = !!e.guiyiXushiReady;
+  if (e.guiyiXushiReady) e.guiyiXushiReady = false;
 
   const hits = Math.max(1, Number((opts && opts.hits) != null ? opts.hits : a.hits) || 1);
   const taiyiLv = Number(e.taiyiLevel) || 0;
@@ -1751,7 +1765,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
 
   for (let i = 0; i < hits; i++) {
     if (!sureHit) {
-      const dodge = resolveAllyDodge(e, target);
+      const dodge = resolveAllyDodge(e, target, { forceXushi });
       if (dodge.dodged) {
         missed++;
         if (dodge.dodgeKind) lastDodgeKind = dodge.dodgeKind;
@@ -1771,7 +1785,7 @@ function executeEnemyAttackWithSpec(e, target, a, opts) {
   if (fangtianExtraChuanzhen) {
     const chuanzhenHit = baseUnit * 0.40 * (1 + jishiLayers * 0.08) * (fangtianJinshenBoost ? 1.25 : 1);
     if (!sureHit) {
-      const dodge = resolveAllyDodge(e, target);
+      const dodge = resolveAllyDodge(e, target, { forceXushi });
       if (!dodge.dodged) {
         if (dodge.enemyXushi) anyEnemyXushi = true;
         if (dodge.overflow > maxOverflow) maxOverflow = dodge.overflow;
@@ -1975,7 +1989,18 @@ function doEnemyAttack(e) {
     return;
   }
 
-  const target = pickWeightedTarget((battle.allies || []).filter(f => f && f.hp > 0));
+  let target = null;
+  let friendlyFire = false;
+  if (e.unstableCorpse && Math.random() < 0.30) {
+    const comrades = (battle.enemies || []).filter(f => f && f.hp > 0 && f !== e);
+    if (comrades.length > 0) {
+      target = comrades[Math.floor(Math.random() * comrades.length)];
+      friendlyFire = true;
+    }
+  }
+  if (!target) {
+    target = pickWeightedTarget((battle.allies || []).filter(f => f && f.hp > 0));
+  }
   if (!target) return;
 
   const who = target.isPlayer ? '你' : target.name;
@@ -1984,13 +2009,18 @@ function doEnemyAttack(e) {
   const defenderHadLubuJinshen = !!target.lubuJinshen;
 
   if (e.attack) {
-    executeEnemyAttackWithSpec(e, target, e.attack, null);
+    executeEnemyAttackWithSpec(e, target, e.attack, friendlyFire ? { prefix: '【不稳定尸人】' } : null);
     return;
   }
 
-  if (consumeLingxuFirstDodge(target, e, 1)) return;
+  if (consumeLingxuFirstDodge(target, e, 1)) {
+    if (e.guiyiXushiReady) e.guiyiXushiReady = false;
+    return;
+  }
 
-  const dodge = resolveAllyDodge(e, target);
+  const forceXushi = !!e.guiyiXushiReady;
+  if (e.guiyiXushiReady) e.guiyiXushiReady = false;
+  const dodge = resolveAllyDodge(e, target, { forceXushi });
   if (dodge.dodged) {
     addLog(
       dodge.dodgeKind === 'qingyuan'
@@ -2196,6 +2226,7 @@ function doCompanionAction(f, followUpSkillId = '') {
   let flatDRPool = Number(firstTarget.flatDR) || 0;
   let flatDRReducedTotal = 0;
   const touched = new Map();
+  const dodgedTargets = new Set();
   const kills = [];
 
   for (let i = 0; i < hits; i++) {
@@ -2204,7 +2235,7 @@ function doCompanionAction(f, followUpSkillId = '') {
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
     if (!cur) break;
     const hitChance = shanjunSureHit ? 1 : calcHitChance(acc, fighterEvasion(cur));
-    if (Math.random() >= hitChance) { missSegments++; continue; }
+    if (Math.random() >= hitChance) { missSegments++; dodgedTargets.add(cur); continue; }
 
     const own = fighterAttackValue(f, spec.stat);
     const def = spec.ignoreDef ? 0 : fighterDefenseValue(cur, spec.stat);
@@ -2298,6 +2329,9 @@ function doCompanionAction(f, followUpSkillId = '') {
     }
 
     applyCompleteAttackDefenseReactions({ attacker: f, defender: firstTarget, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments, missSegments, damageApplied: dmgTotal, isCounter: false });
+    for (const dt of dodgedTargets) {
+      if (dt && dt !== firstTarget && dt.hp > 0) handleDefenderDodgeSkills(dt);
+    }
     if (typeof storyBattleAfterAttack === 'function') {
       storyBattleAfterAttack({
         attacker: f,
@@ -2616,7 +2650,7 @@ function battleStep(dt) {
     }
   }
 
-  /* 【流血】：每层每秒流失 BLEED_DAMAGE_PER_STACK_PER_SEC 点气血，无叠加上限 */
+  /* 【流血】：每层每秒流失 BLEED_DAMAGE_PER_STACK_PER_SEC 点气血（总伤害受伤害减免与体魄减伤影响），无叠加上限 */
   {
     let anyBleed = false;
     for (const f of allFighters()) {
@@ -2626,11 +2660,15 @@ function battleStep(dt) {
       const ticks = Math.floor((nowSt - f.bleedNextAt) / 1000) + 1;
       f.bleedNextAt += ticks * 1000;
       const stacks = Math.floor(Number(f.bleedStacks) || 0);
-      const lost = stacks * ticks * BLEED_DAMAGE_PER_STACK_PER_SEC;
-      f.hp = Math.max(0, f.hp - lost);
-      anyBleed = true;
-      addLog(`【流血】${f.isPlayer ? '你' : f.name}流失 ${fmtNum(lost)} 点气血（${stacks} 层）。`, 'dmg');
-      shakeCard(f);
+      const rawPerSec = stacks * BLEED_DAMAGE_PER_STACK_PER_SEC;
+      const dr = fighterDR(f);
+      const lost = Math.round(Math.max(0, rawPerSec - dr) * ticks * 10) / 10;
+      if (lost > 0) {
+        f.hp = Math.max(0, f.hp - lost);
+        anyBleed = true;
+        addLog(`【流血】${f.isPlayer ? '你' : f.name}流失 ${fmtNum(lost)} 点气血（${stacks} 层）。`, 'dmg');
+        shakeCard(f);
+      }
     }
     if (anyBleed && !battle.over) checkBattleEnd();
     if (battle.over || !battleRunning) return;
