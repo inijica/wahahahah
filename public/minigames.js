@@ -628,6 +628,13 @@ function mgTetrisHardDrop() {
   mgTetrisLockAndClear();
 }
 
+function mgGetTetrisElapsedScale() {
+  if (!minigame.keys.down) return 1;
+  const effSpeed = mgGetEffectiveSpeed();
+  if (!(effSpeed > 0)) return 4;
+  return Math.max(effSpeed * 4, 14) / effSpeed;
+}
+
 function mgUpdateTetris(dt) {
   const ts = minigame.tetris;
   if (!ts || !ts.current) return;
@@ -3568,7 +3575,7 @@ function mgRenderRules() {
       '<div><b>结算</b>：结束或失败后，每 10 分换算 1 秒当前招式修炼经验。</div>';
   } else {
     el.innerHTML =
-      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右挪，W/↑ 旋转，S/↓ 加速，P 暂停（无落点虚影）。</div>' +
+      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右挪，W/↑ 旋转，S/↓ 加速（按住时时间同步加速），P 暂停（无落点虚影）。</div>' +
       '<div><b>怎么拿分</b>：填满整行就消行拿分，一次同时消多行叠乘加分（每多消 1 行额外 ×1.5）；<b>同色奇石</b>上下左右连成 16 格以上会触发【同脉共振】直接整片消散并加分（含 30% 双色混拼奇石，需靠旋转与消行拼接同色）。</div>' +
       '<div><b>连击与裂石</b>：连续每块落石都有消行或共振就叠【行云流水】（每连一次额外 +30% 分）；带裂纹的【碎沙裂石】被上方压住或遇消除时会碎成流沙，自动漏进下方空洞填坑，甚至触发连锁消除。</div>' +
       '<div><b>结算</b>：堆到顶就结束，结束后每 10 分换算 1 秒当前内功修炼经验。</div>';
@@ -3626,7 +3633,8 @@ function mgLoop(ts) {
   const dt = Math.min(0.05, Math.max(0, (ts - minigame.lastFrameAt) / 1000));
   minigame.lastFrameAt = ts;
 
-  minigame.elapsedSec += dt;
+  const elapsedScale = minigame.activeGame === 'tetris' ? mgGetTetrisElapsedScale() : 1;
+  minigame.elapsedSec += dt * elapsedScale;
 
   if (minigame.activeGame === 'shaft') {
     minigame.score += mgGetScoreRate(minigame.elapsedSec) * dt;

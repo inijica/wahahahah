@@ -658,8 +658,8 @@ function tickOnlinePlayTime() {
   const realDt = Math.max(0, realNow - lastPlayTimeRealAt);
   lastPlayTimeRealAt = realNow;
   if (!player.surname) return;
-  /* 仅记录在线游玩时长，单次步长封顶 5 秒以排除系统休眠或离线间隙 */
-  player.totalPlayMs = (Number(player.totalPlayMs) || 0) + Math.min(realDt, 5000);
+  /* 页面保持打开期间（含切屏时段）累计游戏时长；读档/新开档时已重置 lastPlayTimeRealAt 以排除离线间隙 */
+  player.totalPlayMs = (Number(player.totalPlayMs) || 0) + realDt;
 }
 
 function formatTotalPlayTime(ms) {
@@ -752,11 +752,12 @@ setInterval(()=>{
 },1000);
 
 document.addEventListener('visibilitychange', () => {
+  tickOnlinePlayTime();
   if (document.hidden) {
     if (typeof pauseMinigameIfActive === 'function') pauseMinigameIfActive();
+    if (player.surname) saveGame();
     return;
   }
-  lastPlayTimeRealAt = Date.now();
   trainingTick();
   paintingTick();
   neiLiTick();
@@ -765,6 +766,8 @@ document.addEventListener('visibilitychange', () => {
   updateTrainingUI();
   updateNeiLiDisplays();
   if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
+  const st = $('statsTab');
+  if (st && !st.classList.contains('hidden')) renderStatsPanel();
 });
 
 /* 内力与活脉见 neili.js */
@@ -4799,7 +4802,10 @@ function resetGame() {
 }
 
 $('resetBtn').addEventListener('click', resetGame);
-window.addEventListener('beforeunload', saveGame);
+window.addEventListener('beforeunload', () => {
+  tickOnlinePlayTime();
+  saveGame();
+});
 
 /* ================= 存档导出与导入 ================= */
 let pendingImportSaveData = null;

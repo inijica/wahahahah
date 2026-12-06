@@ -1,6 +1,6 @@
 /* 物品、鱼获与蔬果数据（从 game.js 拆出，需在 game.js 之前加载） */
 const FISH_EFFECTS = {
-  jiyu:      { stat: 'root',         baseValue: 0.01,   legacyPerWeight: 0.015,   label: '根骨' },
+  jiyu:      { stat: 'root',         baseValue: 0.02,   legacyPerWeight: 0.03,    label: '根骨' },
   caoyu:     { stat: 'constitution', baseValue: 0.0775, legacyPerWeight: 0.01125, label: '体魄' },
   baitiao:   { stat: 'neiLi',        baseValue: 0.0625, legacyPerWeight: 0.3,     label: '内力' },
   chilinyu:  { stat: 'neiLi',        baseValue: 0.2,    legacyPerWeight: 0.4375,  label: '内力' },
