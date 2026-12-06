@@ -40,9 +40,9 @@ const MG_WF_VAJRA_DUR = 6.0;
 const MG_WF_VAJRA_SCORE_MULT = 1.25;    // 金刚霸体积分加成 25%（×1.25）
 const MG_WF_BELL_RADIUS = 116 * 0.7; // 古铜钟音浪半径减少 30%（81.2）
 const MG_WF_SCORE_MULT = 0.25 * MG_BASE_SCORE_MULT; // 基础积分倍率（原 0.25 提升 15%）
-const MG_WF_QI_GAIN_MULT = 0.25 * 1.15; // 金刚劲获取倍率（0.2875）
+const MG_WF_QI_GAIN_MULT = 0.25 * 1.15 * 0.8; // 金刚劲获取倍率（降低 20% → 0.23）
 const MG_WF_HEAL_MULT = 0.65 * 1.25;    // 护体气力恢复倍率（0.8125）
-const MG_WF_SPIKE_BASE_INTERVAL = 7.0;  // 铁蒺藜基础每 7 秒随机生成 1 个（不自动补齐、无数量上限）
+const MG_WF_SPIKE_BASE_INTERVAL = 6.0;  // 铁蒺藜基础每 6 秒随机生成 1 个（不自动补齐、无数量上限）
 const MG_WF_SPIKE_RATE_PER_SEC = 0.025; // 每秒提升 2.5% 生成速度
 const MG_WF_SPIKE_MAX_RATE = 2.5;       // 生成速度上限 250%
 const MG_WF_TARGETS = {
@@ -1402,6 +1402,7 @@ function mgWfSnapAimToTarget() {
     }
   }
   if (best) {
+    wf.pointerPos = null;
     wf.aimAngle = Math.atan2(best.y - wf.py, best.x - wf.px);
     mgPlayTone(480, 0.04, 'sine', 0.03, 560);
   }
@@ -1556,28 +1557,37 @@ function mgWfTriggerBellWave(wf, bx, by) {
 function mgWfBeginCharge() {
   const wf = minigame.waterfall;
   if (!wf || minigame.state !== 'PLAYING') return;
-  if (wf.state === 'aim') {
-    wf.state = 'charging';
+  if (!wf.charging) {
+    wf.charging = true;
     wf.charge = Math.max(wf.charge, 0.08);
-  } else if (wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) <= MG_WF_BRAKE_SPEED) {
-    if (wf.launchHits > 0) wf.streak += 1;
-    else wf.streak = 0;
-    wf.launchHits = 0;
-    wf.bounces = 0;
-    wf.state = 'charging';
-    wf.charge = 0.12;
   }
 }
 
 function mgWfLaunch() {
   const wf = minigame.waterfall;
   if (!wf || minigame.state !== 'PLAYING') return;
+  if (wf.state === 'dashing') {
+    if (wf.launchHits > 0) {
+      wf.streak += 1;
+      if (wf.launchHits >= 3) {
+        wf.popupText = `一冲${wf.launchHits}破 · 连破 ×${mgGetWfStreakMult(wf.streak).toFixed(2)}`;
+        wf.popupType = 'good';
+        wf.popupTimer = 1.1;
+      }
+    } else {
+      if (wf.streak > 0) {
+        mgWfAddFloat(wf, wf.px, wf.py - 18, '空撞断势', '#e8a293', 12);
+      }
+      wf.streak = 0;
+    }
+  }
   const power = Math.max(0.22, Math.min(1, wf.charge));
   const vajraBoost = wf.vajraTimer > 0 ? 1.24 : 1.0;
   const spd = (MG_WF_MIN_SPEED + (MG_WF_MAX_SPEED - MG_WF_MIN_SPEED) * power) * vajraBoost;
   wf.vx = Math.cos(wf.aimAngle) * spd;
   wf.vy = Math.sin(wf.aimAngle) * spd;
   wf.launchPower = power;
+  wf.charging = false;
   wf.charge = 0;
   wf.state = 'dashing';
   wf.launchHits = 0;
@@ -1607,7 +1617,8 @@ function mgInitWaterfall() {
     vx: 0,
     vy: 0,
     aimAngle: -Math.PI / 2,
-    state: 'aim',       // 'aim' | 'charging' | 'dashing'
+    state: 'aim',       // 'aim' | 'dashing'
+    charging: false,
     charge: 0,
     launchPower: 0,
     pointerPos: null,
@@ -1700,6 +1711,7 @@ function mgUpdateWaterfall(dt) {
   /* 瞄准方向控制：键盘左右旋转，指针直接指向目标 */
   const rotInput = (minigame.keys.right ? 1 : 0) - (minigame.keys.left ? 1 : 0);
   if (rotInput !== 0) {
+    wf.pointerPos = null;
     wf.aimAngle += rotInput * 2.75 * dt;
   } else if (wf.pointerPos) {
     const dx = wf.pointerPos.x - wf.px;
@@ -1712,71 +1724,61 @@ function mgUpdateWaterfall(dt) {
   const holdingCharge = !!(minigame.keys.charge || wf.pointerCharging);
   const curSpd = Math.hypot(wf.vx, wf.vy);
 
-  /* 状态流转：允许在冲撞尾声直接收势蓄力，保持高节奏手感 */
-  if (wf.state === 'aim') {
-    wf.idleTimer += dt;
-    if (holdingCharge) {
-      wf.state = 'charging';
-      wf.charge = 0.08;
-    }
-  } else if (wf.state === 'charging') {
-    wf.vx *= Math.exp(-12 * dt);
-    wf.vy *= Math.exp(-12 * dt);
-    wf.px = Math.max(MG_WF_ARENA_L + MG_WF_PLAYER_R, Math.min(MG_WF_ARENA_R - MG_WF_PLAYER_R, wf.px + wf.vx * dt));
-    wf.py = Math.max(MG_WF_ARENA_T + MG_WF_PLAYER_R, Math.min(MG_WF_ARENA_B - MG_WF_PLAYER_R, wf.py + wf.vy * dt));
+  /* 蓄力流转：无论静止或高速移动中，均可随时按住蓄力、松手弹出改向 */
+  if (wf.charging) {
     wf.charge = Math.min(1, wf.charge + dt / MG_WF_CHARGE_TIME);
     if (!holdingCharge) {
       mgWfLaunch();
     }
+  } else if (holdingCharge) {
+    wf.charging = true;
+    wf.charge = Math.max(wf.charge, 0.08);
+  }
+
+  if (wf.state === 'aim') {
+    if (!wf.charging) wf.idleTimer += dt;
   } else if (wf.state === 'dashing') {
-    if (holdingCharge && curSpd <= MG_WF_BRAKE_SPEED) {
-      /* 尾段提前按住：结算出本轮连势后立即转入蓄力 */
-      if (wf.launchHits > 0) wf.streak += 1;
-      else wf.streak = 0;
-      wf.state = 'charging';
-      wf.charge = 0.12;
-    } else {
-      /* 残影拖尾 */
-      if (curSpd > 140) {
-        wf.trail.push({
-          x: wf.px,
-          y: wf.py,
-          r: MG_WF_PLAYER_R * (wf.vajraTimer > 0 ? 1.15 : 0.92),
-          vajra: wf.vajraTimer > 0,
-          life: 0.22,
-          maxLife: 0.22
-        });
-        if (wf.trail.length > 26) wf.trail.shift();
+    /* 残影拖尾 */
+    if (curSpd > 140) {
+      wf.trail.push({
+        x: wf.px,
+        y: wf.py,
+        r: MG_WF_PLAYER_R * (wf.vajraTimer > 0 ? 1.15 : 0.92),
+        vajra: wf.vajraTimer > 0,
+        life: 0.22,
+        maxLife: 0.22
+      });
+      if (wf.trail.length > 26) wf.trail.shift();
+    }
+
+    /* 子步进物理，防止高速穿模 */
+    const stepDist = curSpd * dt;
+    const steps = Math.max(1, Math.min(10, Math.ceil(stepDist / 6)));
+    const subDt = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      wf.px += wf.vx * subDt;
+      wf.py += wf.vy * subDt;
+
+      /* 演武场四壁高弹性折返 */
+      let bounced = false;
+      if (wf.px - MG_WF_PLAYER_R < MG_WF_ARENA_L) {
+        wf.px = MG_WF_ARENA_L + MG_WF_PLAYER_R;
+        wf.vx = Math.abs(wf.vx) * 0.98;
+        bounced = true;
+      } else if (wf.px + MG_WF_PLAYER_R > MG_WF_ARENA_R) {
+        wf.px = MG_WF_ARENA_R - MG_WF_PLAYER_R;
+        wf.vx = -Math.abs(wf.vx) * 0.98;
+        bounced = true;
       }
-
-      /* 子步进物理，防止高速穿模 */
-      const stepDist = curSpd * dt;
-      const steps = Math.max(1, Math.min(10, Math.ceil(stepDist / 6)));
-      const subDt = dt / steps;
-      for (let s = 0; s < steps; s++) {
-        wf.px += wf.vx * subDt;
-        wf.py += wf.vy * subDt;
-
-        /* 演武场四壁弹性折返 */
-        let bounced = false;
-        if (wf.px - MG_WF_PLAYER_R < MG_WF_ARENA_L) {
-          wf.px = MG_WF_ARENA_L + MG_WF_PLAYER_R;
-          wf.vx = Math.abs(wf.vx) * 0.88;
-          bounced = true;
-        } else if (wf.px + MG_WF_PLAYER_R > MG_WF_ARENA_R) {
-          wf.px = MG_WF_ARENA_R - MG_WF_PLAYER_R;
-          wf.vx = -Math.abs(wf.vx) * 0.88;
-          bounced = true;
-        }
-        if (wf.py - MG_WF_PLAYER_R < MG_WF_ARENA_T) {
-          wf.py = MG_WF_ARENA_T + MG_WF_PLAYER_R;
-          wf.vy = Math.abs(wf.vy) * 0.88;
-          bounced = true;
-        } else if (wf.py + MG_WF_PLAYER_R > MG_WF_ARENA_B) {
-          wf.py = MG_WF_ARENA_B - MG_WF_PLAYER_R;
-          wf.vy = -Math.abs(wf.vy) * 0.88;
-          bounced = true;
-        }
+      if (wf.py - MG_WF_PLAYER_R < MG_WF_ARENA_T) {
+        wf.py = MG_WF_ARENA_T + MG_WF_PLAYER_R;
+        wf.vy = Math.abs(wf.vy) * 0.98;
+        bounced = true;
+      } else if (wf.py + MG_WF_PLAYER_R > MG_WF_ARENA_B) {
+        wf.py = MG_WF_ARENA_B - MG_WF_PLAYER_R;
+        wf.vy = -Math.abs(wf.vy) * 0.98;
+        bounced = true;
+      }
         if (bounced) {
           wf.bounces += 1;
           wf.shake = Math.max(wf.shake, 2.5);
@@ -1811,8 +1813,8 @@ function mgUpdateWaterfall(dt) {
                 wf.py = t.y + ny * (minDist + 1);
                 const dot = wf.vx * nx + wf.vy * ny;
                 if (dot < 0) {
-                  wf.vx = (wf.vx - 2 * dot * nx) * 0.72;
-                  wf.vy = (wf.vy - 2 * dot * ny) * 0.72;
+                  wf.vx = (wf.vx - 2 * dot * nx) * 0.92;
+                  wf.vy = (wf.vy - 2 * dot * ny) * 0.92;
                 }
                 t.hitCd = 0.25;
                 if (wf.spikeIframes <= 0) {
@@ -1842,15 +1844,15 @@ function mgUpdateWaterfall(dt) {
             }
 
             if (t.type === 'bell') {
-              /* 古铜钟：金刚霸体下直接震碎穿透不弹开；常态震响清场并轻弹保持惯性 */
+              /* 古铜钟：金刚霸体下直接震碎穿透不弹开；常态震响清场并高弹折返 */
               if (wf.vajraTimer > 0) {
                 wf.vx *= 0.94;
                 wf.vy *= 0.94;
               } else {
                 const dot = wf.vx * nx + wf.vy * ny;
                 if (dot < 0) {
-                  wf.vx = (wf.vx - 1.65 * dot * nx) * 0.86;
-                  wf.vy = (wf.vy - 1.65 * dot * ny) * 0.86;
+                  wf.vx = (wf.vx - 1.9 * dot * nx) * 0.96;
+                  wf.vy = (wf.vy - 1.9 * dot * ny) * 0.96;
                 }
               }
               mgWfDestroyTarget(wf, i, false);
@@ -1866,25 +1868,25 @@ function mgUpdateWaterfall(dt) {
             t.hitCd = 0.14;
             if (t.hp <= 0) {
               if (wf.vajraTimer > 0 || wf.launchPower >= 0.76) {
-                wf.vx *= 0.86;
-                wf.vy *= 0.86;
+                wf.vx *= 0.88;
+                wf.vy *= 0.88;
               } else {
                 const dot = wf.vx * nx + wf.vy * ny;
                 if (dot < 0) {
-                  wf.vx = (wf.vx - 2 * dot * nx) * 0.88;
-                  wf.vy = (wf.vy - 2 * dot * ny) * 0.88;
+                  wf.vx = (wf.vx - 2 * dot * nx) * 0.97;
+                  wf.vy = (wf.vy - 2 * dot * ny) * 0.97;
                 }
               }
               mgWfDestroyTarget(wf, i, false);
             } else {
-              /* 破损未碎：清脆借力弹射 */
+              /* 破损未碎：高弹性借力弹射 */
               wf.px = t.x + nx * (minDist + 1);
               wf.py = t.y + ny * (minDist + 1);
               const dot = wf.vx * nx + wf.vy * ny;
               if (dot < 0) {
-                const boost = Math.max(1.0, 320 / Math.max(1, speedNow));
-                wf.vx = (wf.vx - 2 * dot * nx) * 0.94 * Math.min(1.12, boost);
-                wf.vy = (wf.vy - 2 * dot * ny) * 0.94 * Math.min(1.12, boost);
+                const boost = Math.max(1.06, 380 / Math.max(1, speedNow));
+                wf.vx = (wf.vx - 2 * dot * nx) * 0.98 * Math.min(1.22, boost);
+                wf.vy = (wf.vy - 2 * dot * ny) * 0.98 * Math.min(1.22, boost);
               }
               const def = MG_WF_TARGETS[t.type];
               const chipScore = (def.hitScore || 0.5) * MG_WF_SCORE_MULT * mgGetScoreRate(minigame.elapsedSec) * mgGetWfStreakMult(wf.streak + 1);
@@ -1905,31 +1907,30 @@ function mgUpdateWaterfall(dt) {
         }
       }
 
-      /* 空气与地面阻尼 */
-      const drag = wf.vajraTimer > 0 ? 1.25 : 1.58;
-      wf.vx *= Math.exp(-drag * dt);
-      wf.vy *= Math.exp(-drag * dt);
+    /* 空气与地面阻尼（保留更足的滑行惯性与弹性） */
+    const drag = wf.vajraTimer > 0 ? 0.92 : 1.12;
+    wf.vx *= Math.exp(-drag * dt);
+    wf.vy *= Math.exp(-drag * dt);
 
-      if (Math.hypot(wf.vx, wf.vy) <= MG_WF_READY_SPEED) {
-        wf.vx = 0;
-        wf.vy = 0;
-        wf.state = 'aim';
-        if (wf.launchHits > 0) {
-          wf.streak += 1;
-          if (wf.launchHits >= 3) {
-            wf.popupText = `一冲${wf.launchHits}破 · 连破 ×${mgGetWfStreakMult(wf.streak).toFixed(2)}`;
-            wf.popupType = 'good';
-            wf.popupTimer = 1.1;
-          }
-        } else {
-          if (wf.streak > 0) {
-            mgWfAddFloat(wf, wf.px, wf.py - 18, '空撞断势', '#e8a293', 12);
-          }
-          wf.streak = 0;
+    if (Math.hypot(wf.vx, wf.vy) <= MG_WF_READY_SPEED) {
+      wf.vx = 0;
+      wf.vy = 0;
+      wf.state = 'aim';
+      if (wf.launchHits > 0) {
+        wf.streak += 1;
+        if (wf.launchHits >= 3) {
+          wf.popupText = `一冲${wf.launchHits}破 · 连破 ×${mgGetWfStreakMult(wf.streak).toFixed(2)}`;
+          wf.popupType = 'good';
+          wf.popupTimer = 1.1;
         }
-        wf.launchHits = 0;
-        wf.bounces = 0;
+      } else {
+        if (wf.streak > 0) {
+          mgWfAddFloat(wf, wf.px, wf.py - 18, '空撞断势', '#e8a293', 12);
+        }
+        wf.streak = 0;
       }
+      wf.launchHits = 0;
+      wf.bounces = 0;
     }
   }
 
@@ -1964,9 +1965,9 @@ function mgUpdateWaterfall(dt) {
     mgWfSpawnRandomTarget(wf, 'spike');
   }
 
-  /* 护体气力随时间消耗（初始消耗减慢 25%，随时间系数每秒提升 2%；冲撞期间损耗减缓，久站不动损耗加快） */
+  /* 护体气力随时间消耗（在先前基础下提升 30% 扣减速度，随时间系数每秒提升 2%；冲撞期间损耗减缓，久站不动损耗加快） */
   const drainTimeMult = mgGetSpeedTimeMult(minigame.elapsedSec, 'waterfall');
-  const baseDrain = (4.2 + minigame.baseSpeed * 1.65) * 0.5 * 1.35 * 0.75 * drainTimeMult;
+  const baseDrain = (4.2 + minigame.baseSpeed * 1.65) * 0.5 * 1.35 * 0.75 * 1.3 * drainTimeMult;
   const stateMult = wf.vajraTimer > 0 ? 0.55
     : wf.state === 'dashing' ? 0.72
     : wf.idleTimer > 2.0 ? 1.45 : 1.0;
@@ -2041,7 +2042,7 @@ function mgInitInkslash() {
       posture: 0,
       maxPosture: MG_DUEL_BASE_POSTURE,
       attack: null,
-      comboFollowup: 0,
+      followupQueue: [],
       vulnHitCount: 0,
       lastPattern: '',
       hitFlash: 0
@@ -2152,123 +2153,239 @@ function mgDuelDash() {
   mgPlayTone(440, 0.07, 'sine', 0.045, 620);
 }
 
-function mgDuelBuildAttack(ink, forcedType = null) {
+function mgDuelBuildAttack(ink, forcedType = null, opts = null) {
   const b = ink.boss;
   const p = ink.player;
   const t = minigame.elapsedSec;
   const effSpeed = mgGetEffectiveSpeed();
+  const isFollowup = !!(opts && opts.isFollowup);
   const angleToP = Math.atan2(p.y - b.y, p.x - b.x);
   b.facing = angleToP;
 
   let type = forcedType;
   if (!type) {
-    const pool = ['thrust', 'sweep', 'slam'];
+    const pool = ['lunge', 'thrust', 'sweep', 'slam'];
     if (t >= 18) pool.push('rain');
     if (t >= 34) pool.push('cross');
+    if (t >= 40) pool.push('thrust_combo');
     if (t >= 52) pool.push('double_sweep');
+    if (t >= 60) pool.push('mizi');
+    if (t >= 90) pool.push('sword_qi');
     const filtered = pool.filter(k => k !== b.lastPattern);
     const pick = filtered.length ? filtered : pool;
     type = pick[Math.floor(Math.random() * pick.length)];
     b.lastPattern = type;
   }
 
-  const speedScale = Math.pow(effSpeed, 0.34);
-  if (type === 'thrust') {
-    const dist = 250;
+  const speedScale = Math.pow(effSpeed, 0.44) * (1 + Math.min(0.45, t * 0.004));
+  const vulnScale = Math.pow(effSpeed, 0.22) * (1 + Math.min(0.28, t * 0.0022));
+
+  /* 40 秒起解锁：突刺 + 其他技能的连锁招式（85 秒后升级为三连连锁追击） */
+  if (type === 'thrust_combo') {
+    const leadType = Math.random() < 0.55 ? 'lunge' : 'thrust';
+    const followPool = ['sweep', 'slam', 'cross'];
+    if (t >= 60) followPool.push('mizi');
+    if (t >= 90) followPool.push('sword_qi');
+    const followType = followPool[Math.floor(Math.random() * followPool.length)];
+    const followNameMap = {
+      sweep: '连锁·横扫千军',
+      slam: '连锁·重劈震地',
+      cross: '连锁·十字斩',
+      mizi: '连锁·米字斩',
+      sword_qi: '连锁·裂空剑气'
+    };
+    const queue = [{ type: followType, name: followNameMap[followType] || '连锁追击' }];
+    if (t >= 85) {
+      const thirdPool = followPool.filter(k => k !== followType);
+      const thirdType = thirdPool[Math.floor(Math.random() * thirdPool.length)] || followType;
+      queue.push({ type: thirdType, name: `绝杀·${(followNameMap[thirdType] || '追击').replace('连锁·', '')}` });
+    }
+    const leadAtk = mgDuelBuildAttack(ink, leadType, { isFollowup: false });
+    leadAtk.name = leadType === 'lunge' ? '连诀·疾影折返刺' : '连诀·破军突刺';
+    leadAtk.teleDur = Math.max(0.40, leadAtk.teleDur * 0.90);
+    leadAtk.followupQueue = queue;
+    return leadAtk;
+  }
+
+  if (type === 'lunge') {
+    /* 疾影突刺：突刺而出后迅速沿路径折返，范围与速度随时间推移增强 */
+    const dist = 275 + Math.min(75, t * 0.75);
     const endPos = { x: b.x + Math.cos(angleToP) * dist, y: b.y + Math.sin(angleToP) * dist, r: b.r };
     mgDuelClampArena(endPos, 4);
-    const dur = Math.max(0.56, 0.96 / speedScale);
+    const dur = Math.max(0.38, (isFollowup ? 0.50 : 0.76) / speedScale);
+    return {
+      type: 'thrust',
+      isLunge: true,
+      rebound: true,
+      rebounded: false,
+      name: '疾影折返刺',
+      x1: b.x, y1: b.y,
+      x2: endPos.x, y2: endPos.y,
+      halfW: 19 + Math.min(8, t * 0.065),
+      teleDur: dur,
+      strikeDur: 0.25,
+      vulnDur: Math.max(0.72, 1.15 / vulnScale),
+      dealtDamage: false,
+      perfectDodged: false
+    };
+  }
+
+  if (type === 'thrust') {
+    const dist = 240 + Math.min(80, t * 0.75);
+    const endPos = { x: b.x + Math.cos(angleToP) * dist, y: b.y + Math.sin(angleToP) * dist, r: b.r };
+    mgDuelClampArena(endPos, 4);
+    const dur = Math.max(0.42, (isFollowup ? 0.56 : 0.92) / speedScale);
     return {
       type: 'thrust',
       name: '破军突刺',
       x1: b.x, y1: b.y,
       x2: endPos.x, y2: endPos.y,
-      halfW: 22,
+      halfW: 22 + Math.min(9, t * 0.075),
       teleDur: dur,
       strikeDur: 0.18,
-      vulnDur: Math.max(0.90, 1.24 / Math.pow(effSpeed, 0.18)),
+      vulnDur: Math.max(0.74, 1.20 / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'sweep' || type === 'double_sweep') {
     const isDouble = type === 'double_sweep';
-    const dur = Math.max(0.52, (forcedType ? 0.62 : 0.90) / speedScale);
+    const isTriple = isDouble && t >= 95;
+    const dur = Math.max(0.40, (isFollowup ? 0.54 : 0.88) / speedScale);
+    const followupQueue = isDouble
+      ? (isTriple
+        ? [{ type: 'sweep', name: '回风三连·二斩' }, { type: 'sweep', name: '回风三连·终斩' }]
+        : [{ type: 'sweep', name: '回风二连·续斩' }])
+      : [];
     return {
       type: 'sweep',
-      name: isDouble ? '回风二连斩' : '横扫千军',
+      name: isTriple ? '回风三连斩' : (isDouble ? '回风二连斩' : '横扫千军'),
       cx: b.x, cy: b.y,
       angle: angleToP,
-      halfArc: 1.26, // ~144° 扇形
-      radius: 138,
+      halfArc: 1.24 + Math.min(0.41, t * 0.0036), // 随时间由 ~142° 扩大至 ~189°
+      radius: 138 + Math.min(40, t * 0.34),
       teleDur: dur,
       strikeDur: 0.18,
-      vulnDur: Math.max(0.95, (isDouble ? 1.38 : 1.22) / Math.pow(effSpeed, 0.18)),
-      followupCount: isDouble ? 1 : 0,
+      vulnDur: Math.max(0.78, (isDouble || isFollowup ? 1.32 : 1.18) / vulnScale),
+      followupQueue,
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'slam') {
     const distP = Math.hypot(p.x - b.x, p.y - b.y);
-    const leap = distP > 115;
+    const leap = distP > (t >= 45 ? 92 : 115);
     const tx = leap ? p.x : b.x;
     const ty = leap ? p.y : b.y;
     const target = { x: tx, y: ty, r: b.r };
     mgDuelClampArena(target, 6);
-    const dur = Math.max(0.60, 1.02 / speedScale);
+    const dur = Math.max(0.46, (isFollowup ? 0.58 : 0.98) / speedScale);
     return {
       type: 'slam',
       name: leap ? '踏岳重劈' : '裂地重劈',
       cx: target.x, cy: target.y,
-      radius: 112,
+      radius: 112 + Math.min(36, t * 0.30),
       leapTarget: leap,
       startX: b.x, startY: b.y,
       teleDur: dur,
       strikeDur: 0.20,
-      vulnDur: Math.max(0.92, 1.26 / Math.pow(effSpeed, 0.18)),
+      vulnDur: Math.max(0.76, (isFollowup ? 1.28 : 1.22) / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
   if (type === 'rain') {
-    const count = t >= 70 ? 5 : (t >= 40 ? 4 : 3);
-    const circles = [{ x: p.x, y: p.y, r: 44 }];
-    for (let i = 1; i < count; i++) {
+    const count = t >= 120 ? 7 : (t >= 90 ? 6 : (t >= 60 ? 5 : (t >= 35 ? 4 : 3)));
+    const circR = 44 + Math.min(8, t * 0.07);
+    const circles = [{ x: p.x, y: p.y, r: circR }];
+    if (t >= 75 && count >= 2) {
+      const pre = { x: p.x + (p.moveDx || 0) * 52, y: p.y + (p.moveDy || 0) * 52, r: circR };
+      mgDuelClampArena(pre, 8);
+      circles.push({ x: Math.round(pre.x), y: Math.round(pre.y), r: circR });
+    }
+    for (let i = circles.length; i < count; i++) {
       let cx = MG_DUEL_ARENA_PAD + 56 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 56) * 2);
       let cy = MG_DUEL_ARENA_TOP + 56 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 112);
       for (let tries = 0; tries < 25; tries++) {
         const tx = MG_DUEL_ARENA_PAD + 56 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 56) * 2);
         const ty = MG_DUEL_ARENA_TOP + 56 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 112);
-        if (circles.every(c => Math.hypot(tx - c.x, ty - c.y) >= 72)) { cx = tx; cy = ty; break; }
+        if (circles.every(c => Math.hypot(tx - c.x, ty - c.y) >= 68)) { cx = tx; cy = ty; break; }
       }
-      circles.push({ x: Math.round(cx), y: Math.round(cy), r: 44 });
+      circles.push({ x: Math.round(cx), y: Math.round(cy), r: circR });
     }
-    const dur = Math.max(0.64, 1.08 / speedScale);
+    const dur = Math.max(0.50, 1.04 / speedScale);
     return {
       type: 'rain',
       name: '万剑点名',
       circles,
       teleDur: dur,
       strikeDur: 0.20,
-      vulnDur: Math.max(0.90, 1.18 / Math.pow(effSpeed, 0.18)),
+      vulnDur: Math.max(0.74, 1.14 / vulnScale),
       dealtDamage: false,
       perfectDodged: false
     };
   }
-  /* cross: 十字纵横斩 */
-  const baseAng = Math.random() < 0.5 ? 0 : Math.PI / 4;
-  const dur = Math.max(0.62, 1.05 / speedScale);
+  if (type === 'mizi') {
+    /* 60 秒起解锁：米字斩（横竖 + 两斜共 4 道全穿剑痕，随时间加宽加速并出现斜角变阵） */
+    const extraT = Math.max(0, t - 60);
+    const dur = Math.max(0.56, (isFollowup ? 0.72 : 1.16) / speedScale);
+    const tilt = (opts && typeof opts.forcedAngle === 'number')
+      ? opts.forcedAngle
+      : (t >= 100 && Math.random() < 0.5 ? Math.PI / 8 : 0);
+    return {
+      type: 'mizi',
+      name: '八方米字斩',
+      cx: b.x, cy: b.y,
+      angle: tilt,
+      halfW: 14 + Math.min(5, extraT * 0.08),
+      len: 460,
+      teleDur: dur,
+      strikeDur: 0.20,
+      vulnDur: Math.max(0.78, (isFollowup ? 1.30 : 1.24) / vulnScale),
+      dealtDamage: false,
+      perfectDodged: false
+    };
+  }
+  if (type === 'sword_qi') {
+    /* 90 秒起解锁：挥出扇形裂空剑气（120 秒后升级为五道重剑气） */
+    const extraT = Math.max(0, t - 90);
+    const dur = Math.max(0.44, (isFollowup ? 0.56 : 0.92) / speedScale);
+    const fiveWaves = t >= 120;
+    return {
+      type: 'sword_qi',
+      name: fiveWaves ? '五绝裂空剑气' : '裂空剑气',
+      cx: b.x, cy: b.y,
+      angle: angleToP,
+      halfArc: 0.92 + Math.min(0.28, extraT * 0.0045),
+      radius: 96 + Math.min(26, extraT * 0.4),
+      waveAngles: fiveWaves ? [-0.56, -0.28, 0, 0.28, 0.56] : [-0.36, 0, 0.36],
+      waveSpeed: 295 + effSpeed * 45 + Math.min(80, extraT * 1.1),
+      waveRadius: fiveWaves ? 18 : 16,
+      wavesSpawned: false,
+      teleDur: dur,
+      strikeDur: 0.18,
+      vulnDur: Math.max(0.76, (isFollowup ? 1.28 : 1.20) / vulnScale),
+      dealtDamage: false,
+      perfectDodged: false
+    };
+  }
+  /* cross: 十字纵横斩（75 秒后变为错位十×连环斩） */
+  const baseAng = (opts && typeof opts.forcedAngle === 'number')
+    ? opts.forcedAngle
+    : (Math.random() < 0.5 ? 0 : Math.PI / 4);
+  const dur = Math.max(0.46, (isFollowup ? 0.60 : 1.00) / speedScale);
+  const doubleCross = !isFollowup && t >= 75;
   return {
     type: 'cross',
-    name: '十字纵横斩',
+    name: doubleCross ? '十字连环斩' : '十字纵横斩',
     cx: b.x, cy: b.y,
     angle: baseAng,
-    halfW: 20,
+    halfW: 20 + Math.min(8, t * 0.065),
     len: 460,
     teleDur: dur,
     strikeDur: 0.19,
-    vulnDur: Math.max(0.92, 1.25 / Math.pow(effSpeed, 0.18)),
+    vulnDur: Math.max(0.76, (isFollowup || doubleCross ? 1.28 : 1.20) / vulnScale),
+    followupQueue: doubleCross ? [{ type: 'cross', name: '十字连环·变阵', forcedAngle: baseAng + Math.PI / 4 }] : [],
     dealtDamage: false,
     perfectDodged: false
   };
@@ -2279,7 +2396,7 @@ function mgDuelCheckAttackHit(atk, px, py, pr) {
   if (atk.type === 'thrust') {
     return mgDistPointToSegment(px, py, atk.x1, atk.y1, atk.x2, atk.y2) <= atk.halfW + pr - 2;
   }
-  if (atk.type === 'sweep') {
+  if (atk.type === 'sweep' || atk.type === 'sword_qi') {
     const dx = px - atk.cx;
     const dy = py - atk.cy;
     const dist = Math.hypot(dx, dy);
@@ -2298,9 +2415,11 @@ function mgDuelCheckAttackHit(atk, px, py, pr) {
     }
     return false;
   }
-  if (atk.type === 'cross') {
-    for (let k = 0; k < 2; k++) {
-      const a = atk.angle + k * (Math.PI / 2);
+  if (atk.type === 'cross' || atk.type === 'mizi') {
+    const lines = atk.type === 'mizi' ? 4 : 2;
+    const step = atk.type === 'mizi' ? (Math.PI / 4) : (Math.PI / 2);
+    for (let k = 0; k < lines; k++) {
+      const a = atk.angle + k * step;
       const ca = Math.cos(a) * atk.len;
       const sa = Math.sin(a) * atk.len;
       if (mgDistPointToSegment(px, py, atk.cx - ca, atk.cy - sa, atk.cx + ca, atk.cy + sa) <= atk.halfW + pr - 2) {
@@ -2314,39 +2433,49 @@ function mgDuelCheckAttackHit(atk, px, py, pr) {
 
 function mgDuelSpawnAmbientWave(ink) {
   const effSpeed = mgGetEffectiveSpeed();
-  const side = Math.floor(Math.random() * 4);
-  let x, y, dx, dy;
-  if (side === 0) {
-    x = MG_DUEL_ARENA_PAD;
-    y = MG_DUEL_ARENA_TOP + 45 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 90);
-    dx = 1; dy = (Math.random() - 0.5) * 0.35;
-  } else if (side === 1) {
-    x = MG_INK_W - MG_DUEL_ARENA_PAD;
-    y = MG_DUEL_ARENA_TOP + 45 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 90);
-    dx = -1; dy = (Math.random() - 0.5) * 0.35;
-  } else if (side === 2) {
-    x = MG_DUEL_ARENA_PAD + 45 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 45) * 2);
-    y = MG_DUEL_ARENA_TOP;
-    dx = (Math.random() - 0.5) * 0.35; dy = 1;
-  } else {
-    x = MG_DUEL_ARENA_PAD + 45 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 45) * 2);
-    y = MG_INK_H - MG_DUEL_ARENA_PAD;
-    dx = (Math.random() - 0.5) * 0.35; dy = -1;
+  const t = minigame.elapsedSec || 0;
+  const warnDur = Math.max(0.46, 0.65 - Math.max(0, t - 45) * 0.0025);
+  const spawnOne = forcedSide => {
+    const side = typeof forcedSide === 'number' ? forcedSide : Math.floor(Math.random() * 4);
+    let x, y, dx, dy;
+    if (side === 0) {
+      x = MG_DUEL_ARENA_PAD;
+      y = MG_DUEL_ARENA_TOP + 45 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 90);
+      dx = 1; dy = (Math.random() - 0.5) * 0.42;
+    } else if (side === 1) {
+      x = MG_INK_W - MG_DUEL_ARENA_PAD;
+      y = MG_DUEL_ARENA_TOP + 45 + Math.random() * (MG_INK_H - MG_DUEL_ARENA_TOP - MG_DUEL_ARENA_PAD - 90);
+      dx = -1; dy = (Math.random() - 0.5) * 0.42;
+    } else if (side === 2) {
+      x = MG_DUEL_ARENA_PAD + 45 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 45) * 2);
+      y = MG_DUEL_ARENA_TOP;
+      dx = (Math.random() - 0.5) * 0.42; dy = 1;
+    } else {
+      x = MG_DUEL_ARENA_PAD + 45 + Math.random() * (MG_INK_W - (MG_DUEL_ARENA_PAD + 45) * 2);
+      y = MG_INK_H - MG_DUEL_ARENA_PAD;
+      dx = (Math.random() - 0.5) * 0.42; dy = -1;
+    }
+    const len = Math.hypot(dx, dy) || 1;
+    ink.waves.push({
+      state: 'warn',
+      warnTimer: warnDur,
+      maxWarn: warnDur,
+      x, y,
+      dx: dx / len,
+      dy: dy / len,
+      speed: 210 + effSpeed * 38 + Math.min(90, t * 0.45),
+      r: 15,
+      hit: false,
+      perfectDodged: false
+    });
+  };
+  const firstSide = Math.floor(Math.random() * 4);
+  spawnOne(firstSide);
+  if (t >= 105 && Math.random() < 0.55) {
+    spawnOne((firstSide + 1 + Math.floor(Math.random() * 3)) % 4);
   }
-  const len = Math.hypot(dx, dy) || 1;
-  ink.waves.push({
-    state: 'warn',
-    warnTimer: 0.65,
-    maxWarn: 0.65,
-    x, y,
-    dx: dx / len,
-    dy: dy / len,
-    speed: 205 + effSpeed * 32,
-    r: 15,
-    hit: false,
-    perfectDodged: false
-  });
-  ink.waveTimer = Math.max(3.6, 6.8 / Math.pow(effSpeed, 0.35));
+  const timePressure = 1 + Math.max(0, t - 45) * 0.008;
+  ink.waveTimer = Math.max(2.1, 6.4 / (Math.pow(effSpeed, 0.42) * timePressure));
 }
 
 function mgDuelPerformPlayerSlash(ink) {
@@ -2424,7 +2553,7 @@ function mgDuelPerformPlayerSlash(ink) {
       b.timer = MG_DUEL_STAGGER_DUR;
       b.maxTimer = MG_DUEL_STAGGER_DUR;
       b.attack = null;
-      b.comboFollowup = 0;
+      b.followupQueue = [];
       ink.popupText = `⚔ 门户大开！破防 +${breakBonus.toFixed(1)} 分`;
       ink.popupTimer = 1.35;
       mgAddInkSparks(b.x, b.y, '#fde047', 22);
@@ -2489,13 +2618,14 @@ function mgUpdateInkslash(dt) {
   mgDuelClampArena(p);
 
   /* 2. 剑影宗师状态机：游走 → 红区蓄力预警 → 挥招判定 → 金色破绽 / 崩防硬直 */
+  const tElapsed = minigame.elapsedSec || 0;
   b.timer -= dt;
   if (b.state === 'chase') {
     const dx = p.x - b.x;
     const dy = p.y - b.y;
     const dist = Math.hypot(dx, dy) || 1;
     b.facing = Math.atan2(dy, dx);
-    const chaseSpd = 95 + Math.min(85, effSpeed * 22);
+    const chaseSpd = 98 + Math.min(130, effSpeed * 28 + tElapsed * 0.45);
     if (dist > 78) {
       b.x += (dx / dist) * chaseSpd * dt;
       b.y += (dy / dist) * chaseSpd * dt;
@@ -2504,7 +2634,7 @@ function mgUpdateInkslash(dt) {
     if (b.timer <= 0) {
       const atk = mgDuelBuildAttack(ink);
       b.attack = atk;
-      b.comboFollowup = atk.followupCount || 0;
+      b.followupQueue = Array.isArray(atk.followupQueue) ? atk.followupQueue.slice() : [];
       b.state = 'telegraph';
       b.timer = atk.teleDur;
       b.maxTimer = atk.teleDur;
@@ -2516,16 +2646,57 @@ function mgUpdateInkslash(dt) {
       b.state = 'strike';
       b.timer = atk ? atk.strikeDur : 0.18;
       b.maxTimer = b.timer;
-      mgPlayTone(180, 0.12, 'sawtooth', 0.05, 110);
+      if (atk && atk.type === 'sword_qi' && !atk.wavesSpawned) {
+        atk.wavesSpawned = true;
+        for (let i = 0; i < atk.waveAngles.length; i++) {
+          const wa = atk.angle + atk.waveAngles[i];
+          const wdx = Math.cos(wa);
+          const wdy = Math.sin(wa);
+          ink.waves.push({
+            state: 'fly',
+            warnTimer: 0,
+            maxWarn: 0,
+            x: atk.cx + wdx * (b.r + 6),
+            y: atk.cy + wdy * (b.r + 6),
+            dx: wdx,
+            dy: wdy,
+            speed: atk.waveSpeed,
+            r: atk.waveRadius,
+            hit: false,
+            perfectDodged: false,
+            fromBoss: true
+          });
+        }
+        mgAddInkSparks(atk.cx, atk.cy, '#fde047', 12);
+        mgPlayTone(540, 0.14, 'sawtooth', 0.055, 220);
+      } else {
+        mgPlayTone(180, 0.12, 'sawtooth', 0.05, 110);
+      }
     }
   } else if (b.state === 'strike') {
     const atk = b.attack;
     if (atk) {
       const ratio = 1 - Math.max(0, b.timer / Math.max(0.01, b.maxTimer));
       if (atk.type === 'thrust') {
-        b.x = atk.x1 + (atk.x2 - atk.x1) * ratio;
-        b.y = atk.y1 + (atk.y2 - atk.y1) * ratio;
+        ink.afterimages.push({ x: b.x, y: b.y, r: b.r * 0.92, life: 0.18, maxLife: 0.18, color: atk.isLunge ? '#f87171' : '#cbd5e1' });
+        if (atk.rebound) {
+          const u = ratio <= 0.5 ? ratio * 2 : 2 - ratio * 2;
+          b.x = atk.x1 + (atk.x2 - atk.x1) * u;
+          b.y = atk.y1 + (atk.y2 - atk.y1) * u;
+          if (ratio >= 0.5) {
+            b.facing = Math.atan2(atk.y1 - atk.y2, atk.x1 - atk.x2);
+            if (!atk.rebounded) {
+              atk.rebounded = true;
+              mgAddInkSparks(atk.x2, atk.y2, '#fca5a5', 10);
+              mgPlayTone(320, 0.09, 'sawtooth', 0.045, 190);
+            }
+          }
+        } else {
+          b.x = atk.x1 + (atk.x2 - atk.x1) * ratio;
+          b.y = atk.y1 + (atk.y2 - atk.y1) * ratio;
+        }
       } else if (atk.type === 'slam' && atk.leapTarget) {
+        ink.afterimages.push({ x: b.x, y: b.y, r: b.r * 0.92, life: 0.18, maxLife: 0.18, color: '#f87171' });
         b.x = atk.startX + (atk.cx - atk.startX) * ratio;
         b.y = atk.startY + (atk.cy - atk.startY) * ratio;
       }
@@ -2541,15 +2712,18 @@ function mgUpdateInkslash(dt) {
       }
     }
     if (b.timer <= 0) {
-      if (b.comboFollowup > 0) {
-        b.comboFollowup--;
-        const nextAtk = mgDuelBuildAttack(ink, 'sweep');
-        nextAtk.name = '回风二连·续斩';
+      if (b.followupQueue && b.followupQueue.length > 0) {
+        const nextSpec = b.followupQueue.shift();
+        const nextAtk = mgDuelBuildAttack(ink, nextSpec.type, {
+          isFollowup: true,
+          forcedAngle: nextSpec.forcedAngle
+        });
+        if (nextSpec.name) nextAtk.name = nextSpec.name;
         b.attack = nextAtk;
         b.state = 'telegraph';
         b.timer = nextAtk.teleDur;
         b.maxTimer = nextAtk.teleDur;
-        mgPlayTone(250, 0.07, 'triangle', 0.04, 310);
+        mgPlayTone(255, 0.07, 'triangle', 0.045, 320);
       } else {
         const vulnDur = (b.attack && b.attack.vulnDur) || 1.15;
         b.state = 'vuln';
@@ -2562,13 +2736,13 @@ function mgUpdateInkslash(dt) {
   } else if (b.state === 'vuln') {
     if (b.timer <= 0) {
       b.state = 'chase';
-      b.timer = Math.max(0.32, 0.72 / Math.pow(effSpeed, 0.30));
+      b.timer = Math.max(0.18, 0.68 / (Math.pow(effSpeed, 0.34) * (1 + Math.min(0.4, tElapsed * 0.003))));
       b.maxTimer = b.timer;
     }
   } else if (b.state === 'stagger') {
     if (b.timer <= 0) {
       b.state = 'chase';
-      b.timer = Math.max(0.35, 0.65 / Math.pow(effSpeed, 0.25));
+      b.timer = Math.max(0.22, 0.62 / (Math.pow(effSpeed, 0.28) * (1 + Math.min(0.35, tElapsed * 0.0025))));
       b.maxTimer = b.timer;
     }
   }
@@ -3368,10 +3542,10 @@ function mgRenderWaterfallCanvas() {
       ctx.restore();
     }
 
-    /* ===== 瞄准与折返虚线预览（蓄力或待发时显示） ===== */
-    if (wf.state === 'aim' || wf.state === 'charging' || (wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) < MG_WF_BRAKE_SPEED)) {
+    /* ===== 瞄准与折返虚线预览（静止或移动蓄力时显示） ===== */
+    if (wf.state === 'aim' || wf.charging || (wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) < MG_WF_BRAKE_SPEED)) {
       const ray = mgWfTraceAimRay(wf.px, wf.py, wf.aimAngle);
-      const pwr = wf.state === 'charging' ? wf.charge : 0.35;
+      const pwr = wf.charging ? wf.charge : 0.35;
       const maxLen = 115 + pwr * 155;
       const seg1 = Math.min(ray.tHit, maxLen);
       const ex1 = wf.px + Math.cos(wf.aimAngle) * seg1;
@@ -3380,8 +3554,8 @@ function mgRenderWaterfallCanvas() {
       ctx.save();
       ctx.strokeStyle = isVajra
         ? `rgba(255,216,115,${0.48 + pwr * 0.42})`
-        : (wf.state === 'charging' ? `rgba(244,225,164,${0.5 + pwr * 0.45})` : 'rgba(212,232,220,0.42)');
-      ctx.lineWidth = wf.state === 'charging' ? (2 + pwr * 2) : 1.6;
+        : (wf.charging ? `rgba(244,225,164,${0.5 + pwr * 0.45})` : 'rgba(212,232,220,0.42)');
+      ctx.lineWidth = wf.charging ? (2 + pwr * 2) : 1.6;
       ctx.setLineDash([7, 6]);
       ctx.beginPath();
       ctx.moveTo(wf.px, wf.py);
@@ -3585,7 +3759,7 @@ function mgRenderWaterfallCanvas() {
       ctx.stroke();
     }
     /* 蓄力环形进度槽 */
-    if (wf.state === 'charging') {
+    if (wf.charging) {
       ctx.strokeStyle = 'rgba(244,241,232,0.22)';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -3600,7 +3774,7 @@ function mgRenderWaterfallCanvas() {
     }
 
     /* 武者核心圆盘与护肩朝向 */
-    const facing = wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) > 40
+    const facing = !wf.charging && wf.state === 'dashing' && Math.hypot(wf.vx, wf.vy) > 40
       ? Math.atan2(wf.vy, wf.vx)
       : wf.aimAngle;
     ctx.rotate(facing);
@@ -3828,6 +4002,13 @@ function mgRenderInkslashCanvas() {
       ctx.strokeStyle = isStrike ? '#fecaca' : 'rgba(248,113,113,0.85)';
       ctx.lineWidth = isStrike ? 2.5 : 1.5;
       ctx.strokeRect(0, -atk.halfW, len, atk.halfW * 2);
+      if (atk.rebound && !isStrike && len > 40) {
+        ctx.fillStyle = 'rgba(254,240,138,0.85)';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('» 折返 «', len * 0.5, 0);
+      }
     } else if (atk.type === 'sweep') {
       ctx.fillStyle = `rgba(220,38,38,${baseAlpha})`;
       ctx.beginPath();
@@ -3879,11 +4060,48 @@ function mgRenderInkslashCanvas() {
         ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
         ctx.stroke();
       }
-    } else if (atk.type === 'cross') {
-      for (let k = 0; k < 2; k++) {
+    } else if (atk.type === 'sword_qi') {
+      /* 挥剑近身扇区 + 3 道剑气弹道预警线 */
+      ctx.fillStyle = `rgba(220,38,38,${baseAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(atk.cx, atk.cy);
+      ctx.arc(atk.cx, atk.cy, atk.radius, atk.angle - atk.halfArc, atk.angle + atk.halfArc);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = isStrike ? 'rgba(254,240,138,0.72)' : 'rgba(239,68,68,0.32)';
+      ctx.beginPath();
+      ctx.moveTo(atk.cx, atk.cy);
+      ctx.arc(atk.cx, atk.cy, atk.radius * prog, atk.angle - atk.halfArc, atk.angle + atk.halfArc);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = isStrike ? '#fde047' : 'rgba(248,113,113,0.85)';
+      ctx.lineWidth = isStrike ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(atk.cx, atk.cy);
+      ctx.arc(atk.cx, atk.cy, atk.radius, atk.angle - atk.halfArc, atk.angle + atk.halfArc);
+      ctx.closePath();
+      ctx.stroke();
+
+      if (!isStrike) {
+        ctx.strokeStyle = `rgba(252,165,165,${0.35 + prog * 0.45})`;
+        ctx.setLineDash([6, 5]);
+        ctx.lineWidth = 2;
+        for (let i = 0; i < atk.waveAngles.length; i++) {
+          const wa = atk.angle + atk.waveAngles[i];
+          ctx.beginPath();
+          ctx.moveTo(atk.cx + Math.cos(wa) * 18, atk.cy + Math.sin(wa) * 18);
+          ctx.lineTo(atk.cx + Math.cos(wa) * 440, atk.cy + Math.sin(wa) * 440);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    } else if (atk.type === 'cross' || atk.type === 'mizi') {
+      const lines = atk.type === 'mizi' ? 4 : 2;
+      const step = atk.type === 'mizi' ? (Math.PI / 4) : (Math.PI / 2);
+      for (let k = 0; k < lines; k++) {
         ctx.save();
         ctx.translate(atk.cx, atk.cy);
-        ctx.rotate(atk.angle + k * (Math.PI / 2));
+        ctx.rotate(atk.angle + k * step);
         ctx.fillStyle = `rgba(220,38,38,${baseAlpha})`;
         ctx.fillRect(-atk.len, -atk.halfW, atk.len * 2, atk.halfW * 2);
         ctx.fillStyle = isStrike ? 'rgba(254,202,202,0.68)' : 'rgba(239,68,68,0.30)';
@@ -3897,7 +4115,7 @@ function mgRenderInkslashCanvas() {
     ctx.restore();
   }
 
-  /* 2. 中后期场边游走剑气 */
+  /* 2. 中后期场边游走剑气 / 宗师裂空剑气 */
   for (let i = 0; i < ink.waves.length; i++) {
     const w = ink.waves[i];
     ctx.save();
@@ -3918,9 +4136,9 @@ function mgRenderInkslashCanvas() {
     } else {
       ctx.translate(w.x, w.y);
       ctx.rotate(ang);
-      ctx.strokeStyle = '#fecaca';
-      ctx.fillStyle = 'rgba(239,68,68,0.85)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = w.fromBoss ? '#fde047' : '#fecaca';
+      ctx.fillStyle = w.fromBoss ? 'rgba(220,38,38,0.92)' : 'rgba(239,68,68,0.85)';
+      ctx.lineWidth = w.fromBoss ? 2.8 : 2.5;
       ctx.beginPath();
       ctx.arc(-4, 0, w.r, -Math.PI * 0.45, Math.PI * 0.45);
       ctx.quadraticCurveTo(6, 0, -4 + Math.cos(-Math.PI * 0.45) * w.r, Math.sin(-Math.PI * 0.45) * w.r);
@@ -3986,7 +4204,7 @@ function mgRenderInkslashCanvas() {
   }
   ctx.restore();
 
-  /* 4. 玩家闪避残影 */
+  /* 4. 玩家 / 宗师位移残影 */
   for (let i = 0; i < ink.afterimages.length; i++) {
     const af = ink.afterimages[i];
     const alpha = Math.max(0, af.life / af.maxLife) * 0.45;
@@ -3994,7 +4212,7 @@ function mgRenderInkslashCanvas() {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = af.color;
     ctx.beginPath();
-    ctx.arc(af.x, af.y, p.r, 0, Math.PI * 2);
+    ctx.arc(af.x, af.y, af.r || p.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -4322,7 +4540,7 @@ function mgRenderTouchControls() {
       if (holdKey) {
         const wasCharge = holdKey === 'charge' && minigame.keys.charge;
         minigame.keys[holdKey] = false;
-        if (wasCharge && minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall && minigame.waterfall.state === 'charging') {
+        if (wasCharge && minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall && minigame.waterfall.charging) {
           mgWfLaunch();
         }
       }
@@ -4346,7 +4564,7 @@ function mgRenderRules() {
       '<div><b>目标与结算</b>：别撞顶、别坠渊；活着每秒涨分，结束或失败后每 10 分换算 1 秒当前轻功修炼经验。</div>';
   } else if (g === 'waterfall') {
     el.innerHTML =
-      '<div><b>怎么玩</b>：在画布上<b>指向目标并按住蓄力、松手撞出</b>（也可用 A/D 或 ←/→ 转向，W/↑ 锁定最近目标，按住<b>空格/J</b>蓄力松手冲撞），P 暂停。</div>' +
+      '<div><b>怎么玩</b>：在画布上<b>指向目标并按住蓄力、松手撞出</b>（也可用 A/D 或 ←/→ 转向，W/↑ 锁定最近目标，按住<b>空格/J</b>蓄力松手冲撞；<b>移动过程中也能随时蓄力、松手弹出改向</b>），P 暂停。</div>' +
       '<div><b>各色阵桩</b>：<b>木人桩</b>一撞即穿、适合直线连穿；<b>青石锁</b>（2血）与<b>玄铁碑</b>（3血）轻撞会借力弹射，高蓄力或霸体可重创破防；<b>古铜钟</b>撞响后炸出大范围音浪震碎周围木桩与铁刺（对石锁、玄铁碑仅扣减 1 血）。</div>' +
       '<div><b>连破与金刚霸体</b>：单次冲撞连穿多桩、借墙折返都会叠高分并回复护体气力；攒满【金刚劲】自动开启 6 秒<b>金刚霸体</b>（速度暴涨、积分 ×1.25、一撞粉碎所有重碑与红刺【铁蒺藜】！）。常态撞上铁蒺藜会扣 15% 气力并断连。</div>' +
       '<div><b>结算</b>：护体气力随时间消耗，需主动连撞破阵维系；气力耗尽结束，每 10 分换算 1 秒当前外功修炼经验。</div>';
@@ -4354,6 +4572,7 @@ function mgRenderRules() {
     el.innerHTML =
       '<div><b>怎么玩</b>：WASD 或方向键（也可在画布上按住拖动）走位，按<b>空格</b>（或 Shift / J）瞬步闪避，靠近宗师会自动出剑砍他（每秒最多 3 刀），P 暂停。</div>' +
       '<div><b>躲招与识破</b>：看到地面红区就赶紧躲开；用闪避贴着红招躲过去会触发【识破】，立刻刷新闪避并在 2 秒内所有攻击多拿 50% 积分。共 4 点护体，被打中扣 1 点并断连击，<b>不能回血</b>，扣光就输。</div>' +
+      '<div><b>宗师变招</b>：初战即有突刺折返的【疾影折返刺】与破军突刺/横扫/重劈；随时间推移，宗师出招速度、范围与连击都会不断增强；40 秒后解锁【突刺+其他招式】连锁追击；60 秒后新增【八方米字斩】；90 秒后宗师会挥出扇形【裂空剑气】。</div>' +
       '<div><b>怎么拿高分</b>：平时贴身砍也能拿分，但只有破绽时的 35%；等宗师收招亮起金圈【破绽】时冲上去砍分最高，每抓到一轮破绽还会叠一层【连势】（每层多加 10% 积分，<b>不封顶</b>）。打满上方黄色进度条会让宗师【门户大开】愣住 2 秒，趁机猛砍拿大把积分。</div>' +
       '<div><b>结算</b>：结束或失败后，每 10 分换算 1 秒当前招式修炼经验。</div>';
   } else {
@@ -4408,6 +4627,8 @@ function mgStopLoop() {
   }
   if (minigame.waterfall) {
     minigame.waterfall.pointerCharging = false;
+    minigame.waterfall.charging = false;
+    minigame.waterfall.charge = 0;
   }
 }
 
@@ -4690,15 +4911,18 @@ function mgBindEvents() {
       }
     });
 
-    const endMove = () => {
+    const endMove = e => {
       if (minigame.inkslash) {
         minigame.inkslash.pointerTarget = null;
       }
       if (minigame.waterfall && minigame.waterfall.pointerCharging) {
         minigame.waterfall.pointerCharging = false;
-        if (minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall.state === 'charging') {
+        if (minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall.charging) {
           mgWfLaunch();
         }
+      }
+      if (minigame.waterfall && e && e.pointerType !== 'mouse') {
+        minigame.waterfall.pointerPos = null;
       }
     };
     canvas.addEventListener('pointerup', endMove);
@@ -4760,7 +4984,7 @@ function mgBindEvents() {
       else if (key === ' ' || key === 'Shift' || key === 'j' || key === 'J') {
         const wasCharge = minigame.keys.charge;
         minigame.keys.charge = false;
-        if (wasCharge && minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall && minigame.waterfall.state === 'charging') {
+        if (wasCharge && minigame.activeGame === 'waterfall' && minigame.state === 'PLAYING' && minigame.waterfall && minigame.waterfall.charging) {
           mgWfLaunch();
         }
       }
