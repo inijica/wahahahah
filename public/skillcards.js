@@ -80,8 +80,8 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">伤害次数：<b>${st.hits}</b></div>
       <div class="skill-card-row">伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">当前刀法：<b>${fmtBondStat(getTotalBlade())}</b></div>
-      <div class="skill-card-row">【庖丁】：伤害提升 <b>${pd}%</b>，修炼效率提升 <b>${pd}%</b></div>
-      <div class="skill-card-row">【游刃】：伤害忽视敌人防御；每次命中叠 1 层，每层每段伤害 <b>+${fmtNum(Math.round(youren * 100) / 100)}</b>（最小 2${lv >= 100 ? '，百重翻倍' : ''}）</div>
+      <div class="skill-card-row">【庖丁】：伤害提升 <b>${pd}%</b>，修炼效率提升 <b>${pd * 3}%</b></div>
+      <div class="skill-card-row">【游刃】：伤害忽视敌人体魄防御；每次命中叠 1 层，每层每段伤害 <b>+${fmtNum(Math.round(youren * 100) / 100)}</b>${lv >= 100 ? '（百重翻倍）' : ''}</div>
       ${getPaodingDaoAccuracyBonus(lv) > 0 ? `<div class="skill-card-row">命中率加成：<b>+${Math.round(getPaodingDaoAccuracyBonus(lv) * 100)}%</b></div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(PAODINGDAO_UNLOCKS, lv) };
   },

@@ -292,12 +292,13 @@ function neiLiTick() {
   const now = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   const dt = Math.max(0, (now - lastNeiLiTime) / 1000);
   lastNeiLiTime = now;
-  if (!player.surname) return;
+  if (typeof player === 'undefined' || !player || !player.surname) return;
   const rate = getNeiLiRatePerSec();
   if (rate > 0) player.neiLi += rate * dt;
 }
 
 function updateNeiLiDisplays() {
+  if (typeof player === 'undefined' || !player) return;
   const txt = fmtNeiLi(getTotalNeiLi());
   const sEl = $('s-neili'); if (sEl) sEl.textContent = txt;
   const aEl = $('a-neili'); if (aEl) aEl.textContent = txt;

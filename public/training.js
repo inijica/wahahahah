@@ -146,9 +146,9 @@ function getSkillTrainingEfficiency(skill) {
     const bondChar = ensureBondChar('xiaPuying');
     return base + 0.05 * (Number(bondChar.levels.qingyuan) || 0);
   }
-  /* 【庖丁】：庖丁刀法的修炼效率提升 庖丁等级% */
+  /* 【庖丁】：庖丁刀法的修炼效率提升 庖丁等级 × 3% */
   if (skill && skill.id === 'paodingDao') {
-    return base * (1 + getPaodingLevel() / 100);
+    return base * (1 + getPaodingLevel() * 0.03);
   }
   return base;
 }
