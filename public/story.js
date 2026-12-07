@@ -1294,15 +1294,15 @@ ${storyFlags.farewellDaifuJinzhen ? '（定力 +1，医术 +20，学会了特技
     options: [
       {
         label: '接住',
-        next: () => (getTotalCon() * 2 + getTotalNeiLi() > 1500 ? 'tianjieFnlCatchOk' : 'tianjieFnlCatchFail')
+        next: () => (getTotalCon() * 2 + getTotalNeiLi() > 550 ? 'tianjieFnlCatchOk' : 'tianjieFnlCatchFail')
       },
       {
         label: '踹回去',
-        next: () => (getTotalCon() * 2 + getTotalNeiLi() > 2500 ? 'tianjieFnlKickOk' : 'tianjieFnlKickFail')
+        next: () => (getTotalCon() * 2 + getTotalNeiLi() > 1000 ? 'tianjieFnlKickOk' : 'tianjieFnlKickFail')
       },
       {
         label: '避开',
-        next: () => (getEvasionRate() > 0.5 ? 'tianjieFnlDodgeOk' : 'tianjieFnlDodgeFail')
+        next: () => (getEvasionRate() >= 0.35 ? 'tianjieFnlDodgeOk' : 'tianjieFnlDodgeFail')
       }
     ]
   },

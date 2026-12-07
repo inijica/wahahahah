@@ -3556,10 +3556,10 @@ const WUGUAN_DISCIPLE_SPAR_EXP_BASE = 1650 * 2; // 赵大夫切磋经验(1650)�
 /* 敌人专用武功：无特效、无突破收益；仅提供每重基础属性加成，招式另带固定伤害倍率与段数；
    敌人专用内功每重不增加内力增速，而是固定增加内力属性。整体强弱严格弱于赵家村玩家武功。 */
 const WUGUAN_ENEMY_SKILLS = [
-  { id: 'xunfengGun',     name: '行者棒法（敌人专用武功）',   type: '招式（棍法长兵）', stat: 'changbing', perLevel: 2,     multiplier: 0.08, hits: 2 },
-  { id: 'cuqianYinggong', name: '粗浅硬功（敌人专用武功）',   type: '外功',             stat: 'con',       perLevel: 1.5 },
-  { id: 'shunfengBu',     name: '顺风步（敌人专用武功）',     type: '轻功',             speedPer: 0.015, accPer: 0.005, evaPer: 0.006 },
-  { id: 'cuqianTuna',     name: '粗浅吐纳术（敌人专用武功）', type: '内功',             stat: 'neiLi',     perLevel: 2.5 }
+  { id: 'xunfengGun',     name: '行者棒法',   type: '招式（棍法长兵）', stat: 'changbing', perLevel: 2,     multiplier: 0.08, hits: 2 },
+  { id: 'cuqianYinggong', name: '粗浅硬功',   type: '外功',             stat: 'con',       perLevel: 1.5 },
+  { id: 'shunfengBu',     name: '顺风步',     type: '轻功',             speedPer: 0.015, accPer: 0.005, evaPer: 0.006 },
+  { id: 'cuqianTuna',     name: '粗浅吐纳术', type: '内功',             stat: 'neiLi',     perLevel: 2.5 }
 ];
 
 const WUGUAN_MASTER_TAUNTS = [
@@ -3674,7 +3674,7 @@ function makeWuguanDiscipleEnemy() {
     evasion: st.evasion,
     flatDR: st.flatDR,
     bonusDR: st.bonusDR,
-    attack: { name: '行者棒法（敌人专用武功）', multiplier: 0.08, hits: 2, stat: 'changbing' },
+    attack: { name: '行者棒法', multiplier: 0.08, hits: 2, stat: 'changbing' },
     skills: WUGUAN_ENEMY_SKILLS.map(sk => `${sk.name}（${levelToChinese(st.levels[sk.id])}重）`),
     memory: {},
     confused: false,
@@ -3711,7 +3711,7 @@ function makeWuguanMasterEnemy() {
     evasion: d.evasion * scale,
     flatDR: d.flatDR * scale,
     bonusDR: d.bonusDR * scale,
-    attack: { name: '行者棒法（敌人专用武功）', multiplier: 0.08, hits: 2, stat: 'changbing' },
+    attack: { name: '行者棒法', multiplier: 0.08, hits: 2, stat: 'changbing' },
     skills: WUGUAN_ENEMY_SKILLS.map(sk => `${sk.name}（馆主火候）`),
     memory: {},
     confused: false,
@@ -3928,9 +3928,40 @@ function getWuguanStudyStatusText() {
   return `正在武馆研习【${label}】｜进度 ${pct}%（约剩 ${leftText}）`;
 }
 
+let preWuguanStudyAction = null;
+
+function capturePreWuguanStudyAction() {
+  preWuguanStudyAction = {
+    trainingActivity: player.trainingActivity || '',
+    fishingActive: !!(typeof fishing === 'object' && (fishing.running || fishing.nextStartAt)),
+    paintingActive: !!(typeof isPaintingActive === 'function' && isPaintingActive())
+  };
+}
+
+function restorePreWuguanStudyAction() {
+  const pre = preWuguanStudyAction;
+  preWuguanStudyAction = null;
+  if (!pre) return;
+  if (typeof battleActive === 'function' && battleActive()) return;
+  /* 若此时玩家已手动开始其他行动，不要覆盖 */
+  if (player.trainingActivity || (typeof fishing === 'object' && fishing.running) || (typeof isPaintingActive === 'function' && isPaintingActive())) return;
+  if (pre.trainingActivity && typeof TRAINING_ACTIVITY === 'object' && TRAINING_ACTIVITY[pre.trainingActivity] && typeof startTraining === 'function') {
+    startTraining(pre.trainingActivity);
+  } else if (pre.paintingActive && typeof startPainting === 'function') {
+    startPainting(true);
+  }
+  if (pre.fishingActive && (storyFlags.fishingUnlocked || storyFlags.arrivedCapital) && typeof fishing === 'object' && !fishing.running && typeof startFishing === 'function') {
+    startFishing();
+  }
+}
+
 function cancelWuguanStudy(showMsg = false, silent = false) {
   const wg = ensureWuguanState();
-  if (!wg.study.active) return false;
+  if (!wg.study.active) {
+    preWuguanStudyAction = null;
+    return false;
+  }
+  preWuguanStudyAction = null;
   wg.study.active = false;
   wg.study.weaponKey = '';
   wg.study.progressMs = 0;
@@ -3957,6 +3988,7 @@ function startWuguanStudy(weaponKey) {
     return false;
   }
 
+  capturePreWuguanStudyAction();
   stopTraining();
   if (typeof stopPainting === 'function') stopPainting(true);
   cancelFishing();
@@ -4003,6 +4035,7 @@ function wuguanStudyTick() {
     addIntel(`${msg}。`, 'good');
     updateAttrUI();
     renderSkills();
+    restorePreWuguanStudyAction();
     updateTrainingUI();
     updateWuguanUI();
     saveGame();
@@ -5231,6 +5264,7 @@ function loadGame() {
       if (!Number.isFinite(Number(player.teachCd[k]))) delete player.teachCd[k];
     });
     ensureWuguanState();
+    preWuguanStudyAction = null;
     /* 刷新或读档视作打断研习：重置进行中研习进度但不触发冷却 */
     if (player.wuguan.study.active) {
       player.wuguan.study = { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 };
@@ -5413,6 +5447,7 @@ function resetGame() {
 
     storyFinished = false;
     mainView = 'story';
+    preWuguanStudyAction = null;
     storyFlags.fishingUnlocked = false;
     storyFlags.firstFishCaught = false;
     storyFlags.cookingUnlocked = false;
@@ -5730,7 +5765,7 @@ function applyImportedSave(data) {
   dialogSkipFn = null;
   waitClickActive = false;
 
-  ['bagModal', 'bondModal', 'departModal', 'arriveModal', 'wuguanModal', 'farmOverlay', 'farmPickerModal', 'farmConfirmModal', 'strategyOverlay', 'bondBattleStrategyOverlay', 'studyOverlay', 'saveTransferModal', 'saveImportConfirmModal'].forEach(id => {
+  ['bagModal', 'bondModal', 'departModal', 'arriveModal', 'wuguanModal', 'farmOverlay', 'farmPickerModal', 'farmConfirmModal', 'strategyOverlay', 'bondBattleStrategyOverlay', 'studyOverlay', 'wikiOverlay', 'saveTransferModal', 'saveImportConfirmModal'].forEach(id => {
     const el = $(id);
     if (el) el.classList.remove('show');
   });
@@ -6009,6 +6044,8 @@ $('startBtn').addEventListener('click', () => {
   const givenName = $('givenName').value.trim();
   const zi = $('zi').value.trim();
   if (!surname || !givenName || !zi || remainPoints() !== 0) return;
+
+  preWuguanStudyAction = null;
 
   storyFlags.fishingUnlocked = false;
   storyFlags.firstFishCaught = false;

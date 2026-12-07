@@ -19,7 +19,7 @@ function getJwzzTotal(skill) {
   if (!skill) return 0;
   const base = Math.max(0, Number(skill.jianweizhizhuBase) || 0);
   const t = Math.max(0, Number(skill.studyMinutes) || 0);
-  const timeMult = 1 + Math.sqrt(t) / 20 + t / 2500;
+  const timeMult = 1 + Math.sqrt(t) / 10 + t / 500;
   return base * timeMult;
 }
 
@@ -33,16 +33,24 @@ function getBaseMartialSum() {
        + (Number(player.hidden) || 0);
 }
 
-/* 每重收益倍率：随见微知著增长（效果降低 25%，封顶 ×76）。
+/* 每重收益倍率：随见微知著增长。
+   原始倍率 = 1 + √x / 25 + x / 7500，按实际倍率分段软上限：>2 减速 20%、>5 减速 50%、>10 减速 80%；轻功加成按 70% 折算。
    注意：此倍率只作用于“逐重线性收益”，突破节点收益不再乘它。 */
 function getPerLayerMult(skill) {
-  const jwzz = getJwzzTotal(skill);
-  const rawBonus = (jwzz * 0.000001 + Math.pow(jwzz, 0.25) * 0.2) * 0.75;
-  const capped = Math.min(1 + rawBonus, 76);
-  if (skill && skill.type === '轻功') {
-    return 1 + (capped - 1) * 0.7;
+  const jwzz = Math.max(0, getJwzzTotal(skill));
+  const rawMult = 1 + Math.sqrt(jwzz) / 25 + jwzz / 7500;
+  let mult = rawMult;
+  if (rawMult > 15.75) {
+    mult = 10 + (rawMult - 15.75) * 0.2;
+  } else if (rawMult > 5.75) {
+    mult = 5 + (rawMult - 5.75) * 0.5;
+  } else if (rawMult > 2) {
+    mult = 2 + (rawMult - 2) * 0.8;
   }
-  return capped;
+  if (skill && skill.type === '轻功') {
+    return 1 + (mult - 1) * 0.7;
+  }
+  return mult;
 }
 
 const WANGBA_UNLOCKS = [
@@ -650,7 +658,7 @@ function getEnemyMaxMartial(enemy) {
 }
 
 /* 统一每段基础伤害公式：
-   每段基础伤害 = max(0, (20 + (攻方内力 - 守方内力) × 0.5 + (攻方体魄 - 守方体魄 × (1 - 无视体魄防御比例)) × 1.5 + (攻方对应武学 - 守方最高武学 / 2) × 2.5) × 招式伤害倍率) + 每段末加值 */
+   每段基础伤害 = max(0, (20 + (攻方内力 × 1.35 - 守方内力) × 0.5 + (攻方体魄 × 1.35 - 守方体魄 × (1 - 无视体魄防御比例)) × 1.5 + (攻方对应武学 × 1.35 - 守方最高武学 / 2) × 2.5) × 招式伤害倍率) + 每段末加值 */
 function calcUnifiedPerSegBase({
   atkNeiLi = 0,
   defNeiLi = 0,
@@ -662,10 +670,13 @@ function calcUnifiedPerSegBase({
   ignoreConDefRatio = 0,
   flatPerHit = 0
 } = {}) {
-  const neiDiff = (Math.max(0, Number(atkNeiLi) || 0) - Math.max(0, Number(defNeiLi) || 0)) * 0.5;
+  const effAtkNeiLi = Math.max(0, Number(atkNeiLi) || 0) * 1.35;
+  const effAtkCon = (Number(atkCon) || 0) * 1.35;
+  const effAtkMartial = (Number(atkMartial) || 0) * 1.35;
+  const neiDiff = (effAtkNeiLi - Math.max(0, Number(defNeiLi) || 0)) * 0.5;
   const effDefCon = (Number(defCon) || 0) * (1 - Math.min(1, Math.max(0, Number(ignoreConDefRatio) || 0)));
-  const conDiff = ((Number(atkCon) || 0) - effDefCon) * 1.5;
-  const martialDiff = ((Number(atkMartial) || 0) - (Number(defMaxMartial) || 0) / 2) * 2.5;
+  const conDiff = (effAtkCon - effDefCon) * 1.5;
+  const martialDiff = (effAtkMartial - (Number(defMaxMartial) || 0) / 2) * 2.5;
   const raw = 20 + neiDiff + conDiff + martialDiff;
   return Math.max(0, raw * Math.max(0, Number(multiplier) || 0)) + (Number(flatPerHit) || 0);
 }

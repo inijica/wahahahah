@@ -42,7 +42,8 @@ const battle = {
   bondStrategyRemaining: [],
   startEffectsDone: false,
   lastHanShanAt: 0,
-  lastWeirdPoisonAt: 0
+  lastWeirdPoisonAt: 0,
+  pausedAt: 0
 };
 
 function battleActive() {
@@ -907,8 +908,27 @@ function checkBattleEnd() {
   if (!alliesAlive || (pf && pf.hp <= 0)) { loseBattle(); return; }
 }
 
+/* 战斗暂停期间冻结所有基于 getGameClockMs() 的周期判定（如诡异毒素、流血、破绽、活脉等） */
+function shiftBattlePauseTimestamps(pausedMs) {
+  const delta = Math.max(0, Number(pausedMs) || 0);
+  if (delta <= 0) return;
+  ['lastPozhanAt', 'jiumaiNextAt', 'daxueNextAt', 'lastHanShanAt', 'lastWeirdPoisonAt'].forEach(k => {
+    if (Number(battle[k]) > 0) battle[k] = Number(battle[k]) + delta;
+  });
+  for (const f of allFighters()) {
+    if (!f || typeof f !== 'object') continue;
+    ['lingxuRegenNextAt', 'lastZhuXieAt', 'huomaiNextAt', 'bleedNextAt', 'stunUntil', 'haoranNextAt'].forEach(k => {
+      if (Number(f[k]) > 0) f[k] = Number(f[k]) + delta;
+    });
+  }
+}
+
 /* 战斗界面刷新见 battle-render.js */
 function pauseBattle() {
+  const now = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+  if (battleRunning && !battle.over && !battle.pausedAt) {
+    battle.pausedAt = now;
+  }
   battleRunning = false;
   stopBattleEngine();
   const pauseBtn = $('battlePauseBtn');
@@ -917,6 +937,12 @@ function pauseBattle() {
 
 function resumeBattle() {
   if (!battleActive() || battle.over || battleRunning) return;
+  const now = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+  if (Number(battle.pausedAt) > 0) {
+    const pausedMs = Math.max(0, now - Number(battle.pausedAt));
+    battle.pausedAt = 0;
+    shiftBattlePauseTimestamps(pausedMs);
+  }
   battleRunning = true;
   startBattleEngine();
   const pauseBtn = $('battlePauseBtn');

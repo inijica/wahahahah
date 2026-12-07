@@ -66,7 +66,7 @@ function getJwzzGainPerSec(skill) {
   const comp = Number(player.comp) || 0;
   const nei = Number(player.neiLi) || 0;
   const martial = getBaseMartialSum();
-  const base = 0.01 + (comp / 2000) * (1 + (nei + martial) / 1000000);
+  const base = 0.01 + (comp / 5000) * (1 + (nei + martial) / 1000000);
   const farmerMult = typeof getFarmerQinGengMultiplier === 'function' ? getFarmerQinGengMultiplier() : 1;
   return (base / (getOriginalDifficulty(skill) * 2.5)) * farmerMult;
 }

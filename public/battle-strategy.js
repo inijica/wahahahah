@@ -122,6 +122,7 @@ function initBattleStrategy() {
   battle.bondStrategyRemaining = ensureBondStrategy('xiaPuying').rounds.map(r => r.maxUses);
   /* 每场战斗开始时重置开场效果与自动叠层计时 */
   battle.startEffectsDone = false;
+  battle.pausedAt = 0;
   battle.lastHanShanAt = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
 }
 

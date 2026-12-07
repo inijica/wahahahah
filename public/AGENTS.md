@@ -35,6 +35,7 @@ dream.js              ← 在 battle-events.js 后、game.js 前；battle.js 软
 offline.js
 skillcards.js
 minigames.js          ← 在 skillcards.js 后、game.js 前
+wiki.js               ← 在 minigames.js 后、game.js 前
 game.js               ← 启动逻辑必须最后
 ```
 
@@ -63,6 +64,7 @@ game.js               ← 启动逻辑必须最后
 | offline.js | 离线奖励时间 / 2 倍速时钟 | 离线 / 加速 |
 | skillcards.js | 武功/技艺卡片文案与渲染 | 技能卡 |
 | minigames.js | 小游戏分页（叠石归元/踏云落渊/铁山横冲/对影试招）、积分与经验结算 | 小游戏 |
+| wiki.js | 游戏百科分类公式数据与弹窗渲染（`openWiki`、`closeWiki`） | 游戏百科 |
 | game.js | 主流程/角色创建/剧情/羁绊/统计/存档/启动/事件 **(大，禁整读)** | 流程/存档 |
 
 ## 任务路由（先查表，别猜）

@@ -110,7 +110,10 @@
       <button data-tab="stats">统计</button>
       <button data-tab="settings">设置</button>
       <button data-tab="minigame">小游戏</button>
-      <button id="offlineBonusBadge" type="button" class="offline-bonus-badge" style="display:none" title="点击暂停/恢复奖励时间"></button>
+      <div class="topbar-right">
+        <button id="offlineBonusBadge" type="button" class="offline-bonus-badge" style="display:none" title="点击暂停/恢复奖励时间"></button>
+        <button id="wikiHelpBtn" type="button" class="wiki-help-btn" title="游戏百科" aria-label="游戏百科">?</button>
+      </div>
     </div>
 
     <div class="game-body">
@@ -869,6 +872,22 @@
     </div>
   </div>
 
+  <div id="wikiOverlay" class="strategy-overlay" role="dialog" aria-modal="true" aria-labelledby="wikiModalTitle">
+    <div class="strategy-box wiki-box">
+      <div class="strategy-head">
+        <span id="wikiModalTitle">游 戏 百 科</span>
+        <button type="button" id="wikiCloseBtn">关闭</button>
+      </div>
+      <div class="wiki-toolbar">
+        <div id="wikiTabs" class="wiki-tabs"></div>
+        <input id="wikiSearchInput" type="search" class="wiki-search" placeholder="搜索公式、属性或关键词...">
+      </div>
+      <div class="strategy-body wiki-body">
+        <div id="wikiContent"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="menuNewConfirmOverlay" class="strategy-overlay">
     <div class="strategy-box menu-confirm-box">
       <div class="strategy-head">
@@ -907,6 +926,7 @@
 <script src="offline.js"></script>
 <script src="skillcards.js"></script>
 <script src="minigames.js"></script>
+<script src="wiki.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

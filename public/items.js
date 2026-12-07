@@ -4,10 +4,10 @@ const FISH_EFFECTS = {
   caoyu:     { stat: 'constitution', baseValue: 0.10075,  legacyPerWeight: 0.014625,   label: '体魄' },
   baitiao:   { stat: 'neiLi',        baseValue: 0.105625, legacyPerWeight: 0.507,      label: '内力' },
   chilinyu:  { stat: 'neiLi',        baseValue: 0.299,    legacyPerWeight: 0.6540625,  label: '内力' },
-  bailingyu: { stat: 'qinggongExp',  baseValue: 838.35,   label: '轻功经验' },
-  xishiban:  { stat: 'constitution', baseValue: 0.49896,  label: '体魄' },
-  hongwei:   { stat: 'neiLi',        baseValue: 1.16064,  label: '内力' },
-  qingyu:    { stat: 'root',         baseValue: 0.0504,   label: '根骨' }
+  bailingyu: { stat: 'qinggongExp',  baseValue: 628.7625,  label: '轻功经验' },
+  xishiban:  { stat: 'constitution', baseValue: 0.424116,  label: '体魄' },
+  hongwei:   { stat: 'neiLi',        baseValue: 1.0793952, label: '内力' },
+  qingyu:    { stat: 'root',         baseValue: 0.046872,  label: '根骨' }
 };
 
 const VEG_EFFECTS = {
