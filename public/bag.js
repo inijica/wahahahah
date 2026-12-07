@@ -367,12 +367,11 @@ function useAllBagItems() {
   const after = snapshotPlayer();
   const diffs = diffSnapshot(before, after);
 
-  renderBag();
-  saveGame();
-  updateAttrUI();
-  if (battleActive()) updateBattleUI();
-
   if (usedCount === 0) {
+    renderBag();
+    saveGame();
+    updateAttrUI();
+    if (battleActive()) updateBattleUI();
     showToast(`【${targetName}】无法使用`);
     return;
   }
@@ -380,6 +379,14 @@ function useAllBagItems() {
   let msg = `一口气使用了 ${usedCount} 个【${targetName}】`;
   if (diffs.length) msg += '：' + diffs.join('、');
   if (aborted) msg += '（条件不足，已停止）';
+  if ((isFoodDef(def) || def.type === '丹药') && typeof addIntel === 'function') {
+    addIntel(msg, 'good');
+  }
+
+  renderBag();
+  saveGame();
+  updateAttrUI();
+  if (battleActive()) updateBattleUI();
   showToast(msg);
   closeBagItem();
 }
@@ -431,12 +438,11 @@ function useAllFoodItems() {
   const after = snapshotPlayer();
   const diffs = diffSnapshot(before, after);
 
-  renderBag();
-  saveGame();
-  updateAttrUI();
-  if (battleActive()) updateBattleUI();
-
   if (usedCount === 0) {
+    renderBag();
+    saveGame();
+    updateAttrUI();
+    if (battleActive()) updateBattleUI();
     showToast('行囊里没有可食用的食物');
     return;
   }
@@ -444,6 +450,12 @@ function useAllFoodItems() {
   let msg = `一口气吃下 ${usedCount} 份食物`;
   if (diffs.length) msg += '：' + diffs.join('、');
   if (skipped > 0) msg += `（另有 ${skipped} 份无法食用，已跳过）`;
+  if (typeof addIntel === 'function') addIntel(msg, 'good');
+
+  renderBag();
+  saveGame();
+  updateAttrUI();
+  if (battleActive()) updateBattleUI();
   showToast(msg);
 }
 

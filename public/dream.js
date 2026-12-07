@@ -173,7 +173,7 @@ function makeGiantWhiteRobeEnemy() {
     hp: maxHp,
     maxHp,
     atk: 0,
-    speed: 0.6 * 1.5,
+    speed: 1.5,
     con,
     neiLi: (200 * 1.5 + 100) * 2,
     root: s.root * M,
@@ -186,8 +186,8 @@ function makeGiantWhiteRobeEnemy() {
     qimen: s.qimen * M,
     hidden: s.hidden * M,
     medicine: s.medicine * M,
-    accuracy: s.accuracy * 1.2 * 1.5 * 1.5,
-    evasion: s.evasion * 1.2 * 1.5 * 1.5,
+    accuracy: 1.75,
+    evasion: 0.6,
     flatDR: 300,
     bonusDR: 300,
     attack: bAtk,
@@ -227,7 +227,7 @@ function makeLubuEnemy(clears = 0) {
   const luck = 40 * attrMult;
   let con = 500 * attrMult;
   let neiLi = 2200 * attrMult;
-  let changbing = 450 * attrMult;
+  let changbing = 950 * attrMult;
   const otherMartial = 150 * attrMult;
   const fist = otherMartial;
   const blade = otherMartial;
@@ -713,6 +713,7 @@ function startDreamBattle(challengeId) {
   cancelFishing();
   stopTraining();
   if (typeof stopPainting === 'function') stopPainting(true);
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   stopBattleEngine();
   battleRunning = false;
 
@@ -733,6 +734,7 @@ function startDreamBattle(challengeId) {
   battle.sparNpcId = '';
   battle.dreamId = def.id;
   battle.storyBattleId = '';
+  battle.wuguanKind = '';
   battle.whiteRobe = null;
   battle.forfeited = false;
   if (typeof initBattleEvents === 'function') initBattleEvents('');

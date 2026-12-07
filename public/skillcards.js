@@ -169,6 +169,31 @@ const SKILL_CARD_BUILDERS = {
     return { rows, unlockHtml: renderUnlockList(QIANGSHEN_UNLOCKS, lv) };
   },
 
+  longjin: (s, lv) => {
+    const ljMult = getPerLayerMult(getMartialSkillById('longjin'));
+    const perLayerCon = fmtBondStat(3.5 * ljMult);
+    const conBonus = typeof getLongjinConBonus === 'function' ? getLongjinConBonus(lv) : 0;
+    const rootBonus = typeof getLongjinRootBonus === 'function' ? getLongjinRootBonus(lv) : 0;
+    const drBonus = typeof getLongjinDRBonus === 'function' ? getLongjinDRBonus(lv) : 0;
+    const spdBonus = typeof getLongjinSpeedBonus === 'function' ? getLongjinSpeedBonus(lv) : 0;
+    const accBonus = typeof getLongjinAccuracyBonus === 'function' ? getLongjinAccuracyBonus(lv) : 0;
+    const evaBonus = typeof getLongjinEvasionBonus === 'function' ? getLongjinEvasionBonus(lv) : 0;
+    const yijiBonus = typeof getLongjinYijiBonus === 'function' ? getLongjinYijiBonus(lv) : 0;
+    const extraParts = [`体魄 <b>+${fmtBondStat(conBonus)}</b>`];
+    if (rootBonus > 0) extraParts.push(`根骨 <b>+${fmtBondStat(rootBonus)}</b>`);
+    if (drBonus > 0) extraParts.push(`伤害减免 <b>+${fmtBondStat(drBonus)}</b>`);
+    if (spdBonus > 0) extraParts.push(`行动速度 <b>+${fmtBondStat(spdBonus)}</b>`);
+    if (accBonus > 0) extraParts.push(`命中率 <b>+${fmtRate(accBonus * 100)}%</b>`);
+    if (evaBonus > 0) extraParts.push(`闪避率 <b>+${fmtRate(evaBonus * 100)}%</b>`);
+    if (yijiBonus > 0) extraParts.push(`一击制敌 <b>+${fmtBondStat(yijiBonus)}</b>`);
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">武馆压箱底的外功奇书，传闻以龙筋淬韧、虎骨塑坚，极难修习，大成后筋骨如钢、步疾神猛。</div>
+      <div class="skill-card-row">每一重提升：体魄+${perLayerCon}</div>
+      <div class="skill-card-row">当前加成：${extraParts.join('　')}</div>`;
+    return { rows, unlockHtml: renderUnlockList(LONGJIN_UNLOCKS, lv) };
+  },
+
   hulao: (s, lv) => {
     const hlMult = getPerLayerMult(getMartialSkillById('hulao'));
     const perCon = fmtBondStat(12 * hlMult);

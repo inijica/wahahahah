@@ -297,6 +297,10 @@ function updateBattleUI() {
       : '';
     if (battle.storyBattleId === 'whiteRobe') {
       $('battleMsg').textContent = '白衣怪人 · 围攻中';
+    } else if (battle.wuguanKind === 'master') {
+      $('battleMsg').textContent = '武馆馆主 · 踢馆中';
+    } else if (battle.wuguanKind === 'disciple') {
+      $('battleMsg').textContent = '武馆弟子 · 对练中';
     } else {
       $('battleMsg').textContent = dreamName
         ? `${dreamName} · 入梦中`

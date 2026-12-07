@@ -16,7 +16,8 @@ const SKILL_REQUIREMENTS = {
   yinjian: { '根骨': 120, '定力': 90, '内力': 5000 },
   fangtian: { '长兵': 120, '体魄': 80 },
   feijiang: { '体魄': 100, '根骨': 60, '内力': 1000 },
-  hulao: { '体魄': 120, '根骨': 70 }
+  hulao: { '体魄': 120, '根骨': 70 },
+  longjin: { '体魄': 55, '根骨': 20 }
 };
 const SKILL_TYPES = ['招式','轻功','外功','内功'];
 
@@ -43,7 +44,8 @@ const SKILL_DIFFICULTY = {
   yinjian: 2.40,
   fangtian: 1.80,
   feijiang: 1.85,
-  hulao: 1.65
+  hulao: 1.65,
+  longjin: 1.35
 };
 const SKILL_DEFAULT_DIFFICULTY = 1.00;
 
@@ -205,6 +207,7 @@ function startTraining(activity) {
   }
   if (getFishingLevel() < 100) cancelFishing();
   if (typeof stopPainting === 'function') stopPainting(true);
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   player.trainingActivity = activity;
   player.trainingInteractionEfficiency = TRAINING_ACTIVITY[activity].interactionEfficiency;
   player.trainingLastTick = Date.now();
@@ -267,6 +270,8 @@ function updateTrainingUI() {
     status.textContent = `正在${fishPlace}……`;
   } else if (isPainting) {
     status.textContent = paintDesc;
+  } else if (typeof isWuguanStudyActive === 'function' && isWuguanStudyActive() && typeof getWuguanStudyStatusText === 'function') {
+    status.textContent = getWuguanStudyStatusText();
   } else {
     const skill = getTrainingSkillForActivity();
     if (!player.trainingActivity || !skill) {

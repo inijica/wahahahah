@@ -777,4 +777,20 @@ h1{font-size:calc(20px * var(--font-scale, 1.1));font-weight:600;letter-spacing:
   .menu-btn,.create-back-btn,.menu-confirm-cancel{transition:none}
 }
 
+/* ===== 京城西巷 · 武馆 ===== */
+.wuguan-modal-box{width:min(430px,94vw)}
+.wuguan-modal-status{font-size:calc(12px * var(--font-scale,1.1));color:#666b61;line-height:1.7;margin-bottom:10px;padding:7px 10px;background:rgba(166,138,82,.07);border-left:2px solid var(--gold);border-radius:2px}
+.wuguan-modal-actions{display:flex;flex-direction:column;gap:8px}
+.wuguan-weapon-picker{padding:10px;border:1px dashed #b9b19e;border-radius:2px;background:rgba(255,255,255,.58)}
+.wuguan-weapon-tip{font-size:calc(11.5px * var(--font-scale,1.1));color:#6e7268;line-height:1.6;margin-bottom:8px}
+.wuguan-weapon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wuguan-weapon-btn{padding:8px 6px;border:1px solid var(--jade);border-radius:2px;background:rgba(248,246,239,.92);color:var(--jade-dark);font:inherit;font-size:calc(12.5px * var(--font-scale,1.1));letter-spacing:1px;cursor:pointer;transition:all .18s}
+.wuguan-weapon-btn:hover{background:var(--jade-dark);color:#f8f5eb}
+.wuguan-study-bar-wrap{margin-top:10px;padding:9px 11px;border:1px solid #d5d0c2;border-radius:2px;background:rgba(248,246,239,.85)}
+.wuguan-study-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:calc(12px * var(--font-scale,1.1));color:var(--jade-dark)}
+.wuguan-study-progress{margin-bottom:0}
+.wuguan-study-cancel{padding:3px 9px;border:1px solid #bcb4a2;border-radius:2px;background:#fbfaf6;color:#7a4437;font:inherit;font-size:calc(11px * var(--font-scale,1.1));cursor:pointer;flex-shrink:0;transition:all .18s}
+.wuguan-study-cancel:hover{background:#8b3a2b;border-color:#8b3a2b;color:#f8f5eb}
+
+
 

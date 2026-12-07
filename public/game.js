@@ -97,6 +97,15 @@ const player = {
   bond: { neiLi: 0, levels: { qingyuan: 12, feishipo: 10, tanafa: 10 }, lastCultAt: 0 },
   bonds: {},
   painting: { active: false, targetId: '', style: 'chuchen', lastTickAt: 0, progressMs: 0 },
+  wuguan: {
+    discipleWins: 0,
+    discipleCdAt: 0,
+    discipleLevels: { xunfengGun: 1, cuqianYinggong: 1, shunfengBu: 1, cuqianTuna: 1 },
+    masterDefeated: false,
+    longjinGifted: false,
+    studyCdAt: 0,
+    study: { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 }
+  },
   skills: [],
   techniques: [],
   inventory: [],
@@ -466,6 +475,7 @@ function startPainting(silent = false) {
   if (typeof fishing === 'object' && fishing.running && getFishingLevel() < 100 && typeof cancelFishing === 'function') {
     cancelFishing();
   }
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   p.active = true;
   p.lastTickAt = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   if (typeof updateTrainingUI === 'function') updateTrainingUI();
@@ -739,9 +749,11 @@ setInterval(()=>{
   studyTick(studyDt);
   trainingTick();
   paintingTick();
+  if (typeof wuguanStudyTick === 'function') wuguanStudyTick();
   bondNeiLiTick();
   bondCultivationTick();
   updateTrainingUI();
+  if (typeof updateWuguanUI === 'function') updateWuguanUI();
   if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
   if (!$('skillTab').classList.contains('hidden')) renderSkills();
   const bt = $('bondTab');
@@ -760,10 +772,12 @@ document.addEventListener('visibilitychange', () => {
   }
   trainingTick();
   paintingTick();
+  if (typeof wuguanStudyTick === 'function') wuguanStudyTick();
   neiLiTick();
   bondNeiLiTick();
   bondCultivationTick();
   updateTrainingUI();
+  if (typeof updateWuguanUI === 'function') updateWuguanUI();
   updateNeiLiDisplays();
   if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
   const st = $('statsTab');
@@ -867,12 +881,15 @@ function updateCapitalNpcs() {
   const tianjie = $('capitalTianjie');
   if (tianjie) tianjie.style.display = showDistricts ? '' : 'none';
 
+  const wuguanEl = $('npcWuguan');
+  if (wuguanEl) wuguanEl.style.display = showDistricts ? '' : 'none';
   const diziEl = $('npcQingchengDizi');
   if (diziEl) diziEl.style.display = (showDistricts && !storyFlags.qingchengDiziDefeated) ? '' : 'none';
   const shishuEl = $('npcShishu');
   if (shishuEl) shishuEl.style.display = (showDistricts && storyFlags.qingchengDiziDefeated && !storyFlags.qingchengShishuDefeated) ? '' : 'none';
   const laoShishuEl = $('npcLaoShishu');
   if (laoShishuEl) laoShishuEl.style.display = (showDistricts && storyFlags.qingchengShishuDefeated) ? '' : 'none';
+  if (typeof updateWuguanUI === 'function') updateWuguanUI();
 
   const stumbleEl = $('npcTianjieStumble');
   if (stumbleEl) stumbleEl.style.display = (showDistricts && !storyFlags.tianjieStumbleDone) ? '' : 'none';
@@ -1699,6 +1716,50 @@ if (npcLaoShishuEl) {
   });
 }
 
+const npcWuguanEl = $('npcWuguan');
+if (npcWuguanEl) {
+  npcWuguanEl.addEventListener('click', () => {
+    if (!storyFlags.arrivedCapital || !storyFlags.capitalPeiTalkDone) return;
+    if (typeof openWuguanModal === 'function') openWuguanModal();
+  });
+}
+const wuguanCloseBtnEl = $('wuguanCloseBtn');
+if (wuguanCloseBtnEl) {
+  wuguanCloseBtnEl.addEventListener('click', () => {
+    if (typeof closeWuguanModal === 'function') closeWuguanModal();
+  });
+}
+const wuguanModalEl = $('wuguanModal');
+if (wuguanModalEl) {
+  wuguanModalEl.addEventListener('click', e => {
+    if (e.target === wuguanModalEl && typeof closeWuguanModal === 'function') closeWuguanModal();
+  });
+}
+const wuguanDiscipleBtnEl = $('wuguanDiscipleBtn');
+if (wuguanDiscipleBtnEl) {
+  wuguanDiscipleBtnEl.addEventListener('click', () => {
+    if (typeof startWuguanBattle === 'function') startWuguanBattle('disciple');
+  });
+}
+const wuguanStudyBtnEl = $('wuguanStudyBtn');
+if (wuguanStudyBtnEl) {
+  wuguanStudyBtnEl.addEventListener('click', () => {
+    if (typeof toggleWuguanWeaponPicker === 'function') toggleWuguanWeaponPicker();
+  });
+}
+const wuguanMasterBtnEl = $('wuguanMasterBtn');
+if (wuguanMasterBtnEl) {
+  wuguanMasterBtnEl.addEventListener('click', () => {
+    if (typeof handleWuguanMasterClick === 'function') handleWuguanMasterClick();
+  });
+}
+const wuguanStudyCancelBtnEl = $('wuguanStudyCancelBtn');
+if (wuguanStudyCancelBtnEl) {
+  wuguanStudyCancelBtnEl.addEventListener('click', () => {
+    if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(true, false);
+  });
+}
+
 const departBtnEl = $('departBtn');
 if (departBtnEl) {
   departBtnEl.addEventListener('click', openDepartModal);
@@ -1976,7 +2037,8 @@ const BOND_SKILL_TEACH = {
   yinjian: { name: '饮涧功', type: '内功', select: '内功' },
   fangtian: { name: '方天画戟法', type: '长兵', select: '招式' },
   feijiang: { name: '飞将吐纳诀', type: '内功', select: '内功' },
-  hulao: { name: '虎牢铁壁功', type: '外功', select: '外功' }
+  hulao: { name: '虎牢铁壁功', type: '外功', select: '外功' },
+  longjin: { name: '龙筋虎骨功', type: '外功', select: '外功' }
 };
 
 const BOND_SKILL_STARS = BOND_CHAR.skillStars;
@@ -2754,6 +2816,8 @@ function prepareStoryBattle() {
   capturePreBattleAction();
   cancelFishing();
   stopTraining();
+  if (typeof stopPainting === 'function') stopPainting(true);
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   stopBattleEngine();
   battleRunning = false;
   player.maxHp = getMaxHp();
@@ -2768,6 +2832,7 @@ function prepareStoryBattle() {
   battle.lastWeirdPoisonAt = 0;
   battle.sparNpcId = '';
   battle.dreamId = '';
+  battle.wuguanKind = '';
   battle.forfeited = false;
   const pauseBtn = $('battlePauseBtn');
   if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
@@ -3481,6 +3546,583 @@ function handleStoryBattleEnd(result) {
   completeStoryBattleEnd(id, result);
 }
 
+/* ================= 京城西巷 · 武馆 ================= */
+const WUGUAN_DISCIPLE_CD_MS = 10 * 60 * 1000;
+const WUGUAN_STUDY_DURATION_MS = 2 * 60 * 1000;
+const WUGUAN_STUDY_CD_MS = 15 * 60 * 1000;
+const WUGUAN_STUDY_GAIN = 10;
+const WUGUAN_DISCIPLE_SPAR_EXP_BASE = 1650 * 2; // 赵大夫切磋经验(1650)的200%
+
+/* 敌人专用武功：无特效、无突破收益；仅提供每重基础属性加成，招式另带固定伤害倍率与段数；
+   敌人专用内功每重不增加内力增速，而是固定增加内力属性。整体强弱严格弱于赵家村玩家武功。 */
+const WUGUAN_ENEMY_SKILLS = [
+  { id: 'xunfengGun',     name: '行者棒法（敌人专用武功）',   type: '招式（棍法长兵）', stat: 'changbing', perLevel: 2,     multiplier: 0.08, hits: 2 },
+  { id: 'cuqianYinggong', name: '粗浅硬功（敌人专用武功）',   type: '外功',             stat: 'con',       perLevel: 1.5 },
+  { id: 'shunfengBu',     name: '顺风步（敌人专用武功）',     type: '轻功',             speedPer: 0.015, accPer: 0.005, evaPer: 0.006 },
+  { id: 'cuqianTuna',     name: '粗浅吐纳术（敌人专用武功）', type: '内功',             stat: 'neiLi',     perLevel: 2.5 }
+];
+
+const WUGUAN_MASTER_TAUNTS = [
+  '武馆馆主捋了捋八字胡，慢悠悠端起茶盏：『就这点三脚猫架势也敢上门踢馆？回去再练两年木桩罢！』',
+  '武馆馆主拍了拍袖口灰尘，笑眯眯拱手道：『承让承让，我这招牌擦得锃亮，可不是借给你当镜子照的！』',
+  '武馆馆主单手负在身后，摇了摇头：『门框都没摸着就歇菜啦？传出去还以为我欺负路过买菜的呢！』',
+  '武馆馆主把折扇敲在掌心，乐呵呵道：『踢馆不成反被馆踢，这位少侠，出门右转多吃两碗饭再来！』'
+];
+
+function defaultWuguanState() {
+  return {
+    discipleWins: 0,
+    discipleCdAt: 0,
+    discipleLevels: { xunfengGun: 1, cuqianYinggong: 1, shunfengBu: 1, cuqianTuna: 1 },
+    masterDefeated: false,
+    longjinGifted: false,
+    studyCdAt: 0,
+    study: { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 }
+  };
+}
+
+function ensureWuguanState() {
+  if (!player.wuguan || typeof player.wuguan !== 'object') {
+    player.wuguan = defaultWuguanState();
+  }
+  const wg = player.wuguan;
+  wg.discipleWins = Math.max(0, Math.floor(Number(wg.discipleWins) || 0));
+  wg.discipleCdAt = Number.isFinite(Number(wg.discipleCdAt)) && Number(wg.discipleCdAt) > 0 ? Number(wg.discipleCdAt) : 0;
+  if (!wg.discipleLevels || typeof wg.discipleLevels !== 'object') wg.discipleLevels = {};
+  WUGUAN_ENEMY_SKILLS.forEach(sk => {
+    const lv = Math.floor(Number(wg.discipleLevels[sk.id]) || 0);
+    wg.discipleLevels[sk.id] = lv >= 1 ? lv : 1;
+  });
+  wg.masterDefeated = !!wg.masterDefeated;
+  wg.longjinGifted = !!wg.longjinGifted;
+  wg.studyCdAt = Number.isFinite(Number(wg.studyCdAt)) && Number(wg.studyCdAt) > 0 ? Number(wg.studyCdAt) : 0;
+  if (!wg.study || typeof wg.study !== 'object') {
+    wg.study = { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 };
+  }
+  wg.study.active = !!wg.study.active;
+  wg.study.weaponKey = typeof wg.study.weaponKey === 'string' && MARTIAL_KEYS.includes(wg.study.weaponKey) ? wg.study.weaponKey : '';
+  wg.study.progressMs = Math.max(0, Number(wg.study.progressMs) || 0);
+  wg.study.lastTickAt = Math.max(0, Number(wg.study.lastTickAt) || 0);
+  if (!wg.study.weaponKey) wg.study.active = false;
+  return wg;
+}
+
+function getWuguanDiscipleCdLeft() {
+  const wg = ensureWuguanState();
+  return Math.max(0, (Number(wg.discipleCdAt) || 0) - Date.now());
+}
+
+function getWuguanStudyCdLeft() {
+  const wg = ensureWuguanState();
+  return Math.max(0, (Number(wg.studyCdAt) || 0) - Date.now());
+}
+
+/* 武馆弟子初始（全一重）按入梦《超大型白衣怪人》40% 数值，不附带任何特质；后续按敌人专用武功重数成长 */
+function getWuguanDiscipleStats() {
+  const wg = ensureWuguanState();
+  const lv = wg.discipleLevels;
+  const gGun = Math.max(0, (Number(lv.xunfengGun) || 1) - 1);
+  const gYing = Math.max(0, (Number(lv.cuqianYinggong) || 1) - 1);
+  const gBu = Math.max(0, (Number(lv.shunfengBu) || 1) - 1);
+  const gTuna = Math.max(0, (Number(lv.cuqianTuna) || 1) - 1);
+
+  return {
+    con: 126 + gYing * 1.5,
+    neiLi: 320 + gTuna * 2.5,
+    root: 36,
+    comp: 36,
+    luck: 36,
+    fist: 0,
+    blade: 0,
+    sword: 0,
+    changbing: 252 + gGun * 2,
+    qimen: 0,
+    hidden: 0,
+    medicine: 0,
+    speed: 0.6 + gBu * 0.015,
+    accuracy: 0.7 + gBu * 0.005,
+    evasion: 0.24 + gBu * 0.006,
+    flatDR: 120,
+    bonusDR: 120,
+    levels: Object.assign({}, lv)
+  };
+}
+
+function makeWuguanDiscipleEnemy() {
+  const st = getWuguanDiscipleStats();
+  const maxHp = Math.round(80 + st.con * 25);
+  return {
+    name: '武馆弟子',
+    npcId: 'wuguanDisciple',
+    hp: maxHp,
+    maxHp,
+    atk: 0,
+    speed: st.speed,
+    con: st.con,
+    neiLi: st.neiLi,
+    root: st.root,
+    comp: st.comp,
+    luck: st.luck,
+    fist: st.fist,
+    blade: st.blade,
+    sword: st.sword,
+    changbing: st.changbing,
+    qimen: st.qimen,
+    hidden: st.hidden,
+    medicine: st.medicine,
+    accuracy: st.accuracy,
+    evasion: st.evasion,
+    flatDR: st.flatDR,
+    bonusDR: st.bonusDR,
+    attack: { name: '行者棒法（敌人专用武功）', multiplier: 0.08, hits: 2, stat: 'changbing' },
+    skills: WUGUAN_ENEMY_SKILLS.map(sk => `${sk.name}（${levelToChinese(st.levels[sk.id])}重）`),
+    memory: {},
+    confused: false,
+    isSpar: true
+  };
+}
+
+/* 武馆馆主：强度为武馆弟子的 250%，同样不附加特质 */
+function makeWuguanMasterEnemy() {
+  const d = getWuguanDiscipleStats();
+  const scale = 2.5;
+  const con = d.con * scale;
+  const maxHp = Math.round(80 + con * 25);
+  return {
+    name: '武馆馆主',
+    npcId: 'wuguanMaster',
+    hp: maxHp,
+    maxHp,
+    atk: 0,
+    speed: d.speed * scale,
+    con,
+    neiLi: d.neiLi * scale,
+    root: d.root * scale,
+    comp: d.comp * scale,
+    luck: d.luck * scale,
+    fist: d.fist * scale,
+    blade: d.blade * scale,
+    sword: d.sword * scale,
+    changbing: d.changbing * scale,
+    qimen: d.qimen * scale,
+    hidden: d.hidden * scale,
+    medicine: d.medicine * scale,
+    accuracy: d.accuracy * scale,
+    evasion: d.evasion * scale,
+    flatDR: d.flatDR * scale,
+    bonusDR: d.bonusDR * scale,
+    attack: { name: '行者棒法（敌人专用武功）', multiplier: 0.08, hits: 2, stat: 'changbing' },
+    skills: WUGUAN_ENEMY_SKILLS.map(sk => `${sk.name}（馆主火候）`),
+    memory: {},
+    confused: false,
+    isSpar: true
+  };
+}
+
+function getWuguanDiscipleExpGain(wins = ensureWuguanState().discipleWins) {
+  return Math.round(WUGUAN_DISCIPLE_SPAR_EXP_BASE * (1 + 0.05 * Math.max(0, Math.floor(Number(wins) || 0))));
+}
+
+function startWuguanBattle(kind) {
+  if (!player.surname || !storyFlags.arrivedCapital || !storyFlags.capitalPeiTalkDone) return;
+  const wg = ensureWuguanState();
+  if (kind === 'master' && wg.masterDefeated) {
+    handleWuguanMasterClick();
+    return;
+  }
+  if (battleActive()) {
+    showToast('正在战斗中，先分出胜负吧');
+    return;
+  }
+  if (kind === 'disciple') {
+    const cdLeft = getWuguanDiscipleCdLeft();
+    if (cdLeft > 0) {
+      const cdText = typeof fmtDurationCN === 'function' ? fmtDurationCN(Math.ceil(cdLeft / 1000)) : `${Math.ceil(cdLeft / 1000)}秒`;
+      showToast(`武馆弟子正在调息，还需 ${cdText}`);
+      return;
+    }
+  }
+
+  closeWuguanModal();
+  if (typeof capturePreBattleAction === 'function') capturePreBattleAction();
+  cancelFishing();
+  stopTraining();
+  if (typeof stopPainting === 'function') stopPainting(true);
+  cancelWuguanStudy(false, true);
+  stopBattleEngine();
+  battleRunning = false;
+
+  player.maxHp = getMaxHp();
+  player.hp = player.maxHp;
+  const enemy = kind === 'master' ? makeWuguanMasterEnemy() : makeWuguanDiscipleEnemy();
+  battle.enemies = sealFighters('enemy', [enemy]);
+  battle.allies = buildAllyTeam(null, false);
+  battle.over = false;
+  battle.logs = [];
+  battle.keepLogs = false;
+  battle.pozhan = 0;
+  const nowClk = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+  battle.lastPozhanAt = nowClk;
+  battle.jiumaiNextAt = nowClk + JIUMAI_DECAY_MS;
+  battle.daxueNextAt = nowClk + (typeof DAXUE_DECAY_MS === 'number' ? DAXUE_DECAY_MS : 2000);
+  battle.lastWeirdPoisonAt = 0;
+  battle.sparNpcId = '';
+  battle.dreamId = '';
+  battle.storyBattleId = '';
+  battle.wuguanKind = kind;
+  battle.whiteRobe = null;
+  battle.forfeited = false;
+  if (typeof initBattleEvents === 'function') initBattleEvents('');
+  initBattleStrategy();
+  const forfeitBtn = $('battleForfeitBtn');
+  if (forfeitBtn) forfeitBtn.textContent = '放 弃 战 斗';
+  const pauseBtn = $('battlePauseBtn');
+  if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
+
+  addLog(kind === 'master'
+    ? '【踢馆】武馆馆主放下茶盏，整了整衣衫：『年轻人在西巷打听也不打听，我这馆主可不是泥捏的！』'
+    : '【对练】武馆弟子抱拳行礼，横棍当胸：『请指教！』', '');
+
+  renderBattleStructure();
+  updateBattleUI();
+  mainView = 'village';
+  renderMainTab();
+  switchTab('battle');
+  battleRunning = true;
+  startBattleEngine();
+}
+
+function handleWuguanBattleEnd(kind, outcome) {
+  const wg = ensureWuguanState();
+  if (kind === 'disciple') {
+    if (outcome === 'win') {
+      const expGain = getWuguanDiscipleExpGain(wg.discipleWins);
+      wg.discipleWins += 1;
+      wg.discipleCdAt = Date.now() + WUGUAN_DISCIPLE_CD_MS;
+
+      const trainingSkills = typeof getActiveTrainingSkills === 'function' ? getActiveTrainingSkills() : [];
+      const skillGains = trainingSkills.map(skill => ({ skill, exp: calcSparSkillExp(expGain, skill) }));
+      skillGains.forEach(({ skill, exp }) => addSkillExp(skill, exp));
+      if (skillGains.length) {
+        addLog(`对练所得：${skillGains.map(({ skill, exp }) => `${skill.name} +${exp}`).join('，')}`, 'win');
+        addIntel(`与武馆弟子对练获胜，${skillGains.map(({ skill, exp }) => `【${skill.name}】+${exp}经验`).join('、')}。`, 'good');
+      } else {
+        addLog('对练所得：当前没有正在修炼的武功，经验散于无形。', '');
+        addIntel('与武馆弟子对练获胜，但你并无正在修炼的武功，未得经验。', '');
+      }
+
+      const pool = WUGUAN_ENEMY_SKILLS.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+      }
+      const boostCount = Math.random() < 0.5 ? 1 : 2;
+      const picked = pool.slice(0, boostCount);
+      const upgrades = [];
+      picked.forEach(sk => {
+        wg.discipleLevels[sk.id] = Math.max(1, (Number(wg.discipleLevels[sk.id]) || 1)) + 1;
+        upgrades.push(`${sk.name}至${levelToChinese(wg.discipleLevels[sk.id])}重`);
+      });
+      if (upgrades.length) {
+        addLog(`武馆弟子课后加紧操练：${upgrades.join('、')}。`, 'crit');
+        addIntel(`武馆弟子吸取对练教训，修炼精进：${upgrades.join('、')}。`, '');
+      }
+      renderSkills();
+      renderIntel();
+      updateWuguanUI();
+      saveGame();
+      if (!isBattleTabVisible()) showToast('与武馆弟子对练获胜');
+      return;
+    }
+    addLog(outcome === 'forfeit'
+      ? '你收棍退步，暂且歇手。（对练未分胜负，不进入冷却）'
+      : '你招架不及被武馆弟子逼退。（对练失败不进入冷却）', '');
+    if (outcome === 'forfeit') addIntel('你放弃了与武馆弟子的对练。', '');
+    if (!isBattleTabVisible()) showToast(outcome === 'forfeit' ? '已中止与武馆弟子对练' : '你败给了武馆弟子');
+    return;
+  }
+
+  if (kind === 'master') {
+    if (outcome === 'win') {
+      wg.masterDefeated = true;
+      player.root = (Number(player.root) || 0) + 5;
+      player.comp = (Number(player.comp) || 0) + 5;
+      player.luck = (Number(player.luck) || 0) + 5;
+
+      const beatText = '你三下五除二把馆主按在兵器架旁一顿好揍——拳脚专挑肉厚的地方落，打得他跟拨浪鼓似的左摇右晃，头发散成鸡窝，布鞋都飞出去一只挂在了门楣上，最后抱头蹲在门槛边哼哼唧唧直喊停手。';
+      addLog(beatText, 'win');
+      addLog('你揍了一顿馆主后感觉神清气爽！根骨+5、悟性+5、定力+5。', 'win');
+      addIntel(`${beatText} 你揍了一顿馆主后感觉神清气爽，根骨+5、悟性+5、定力+5。`, 'good');
+      updateAttrUI();
+      renderIntel();
+      updateWuguanUI();
+      saveGame();
+      showToastSequence(['你揍了一顿馆主后感觉神清气爽', '根骨+5、悟性+5、定力+5']);
+      return;
+    }
+
+    const taunt = WUGUAN_MASTER_TAUNTS[Math.floor(Math.random() * WUGUAN_MASTER_TAUNTS.length)];
+    addLog(taunt, 'dmg');
+    addIntel(taunt, '');
+    renderIntel();
+    showToast(taunt, 2600);
+  }
+}
+
+function grantWuguanLongjinSkill() {
+  const wg = ensureWuguanState();
+  if (!Array.isArray(player.skills)) player.skills = [];
+  const existed = player.skills.some(s => s && s.id === 'longjin');
+  if (!existed) {
+    player.skills.push({
+      id: 'longjin',
+      name: '龙筋虎骨功',
+      type: '外功',
+      level: 1,
+      exp: 0,
+      jianweizhizhuBase: 0,
+      studyMinutes: 0
+    });
+    if (player.trainingSelections && typeof player.trainingSelections === 'object' && !player.trainingSelections['外功']) {
+      player.trainingSelections['外功'] = 'longjin';
+    }
+  }
+  wg.longjinGifted = true;
+  addIntel('学会了《龙筋虎骨功》！', 'good');
+  updateAttrUI();
+  renderSkills();
+  updateTrainingUI();
+  updateWuguanUI();
+  saveGame();
+  showToast('学会了《龙筋虎骨功》');
+}
+
+function handleWuguanMasterClick() {
+  const wg = ensureWuguanState();
+  if (!wg.masterDefeated) {
+    startWuguanBattle('master');
+    return;
+  }
+  closeWuguanModal();
+  if (!wg.longjinGifted) {
+    showDialogNode('wuguanMasterMercy');
+  } else {
+    showDialogNode('wuguanMasterAlreadyBegged');
+  }
+}
+
+function isWuguanStudyActive() {
+  const wg = ensureWuguanState();
+  return !!(wg.study && wg.study.active && wg.study.weaponKey);
+}
+
+function getWuguanStudyStatusText() {
+  const wg = ensureWuguanState();
+  if (!wg.study || !wg.study.active || !wg.study.weaponKey) return '';
+  const label = (typeof MARTIAL_LABELS === 'object' && MARTIAL_LABELS[wg.study.weaponKey]) || wg.study.weaponKey;
+  const pct = Math.min(99, Math.floor((wg.study.progressMs / WUGUAN_STUDY_DURATION_MS) * 100));
+  const leftSec = Math.max(1, Math.ceil((WUGUAN_STUDY_DURATION_MS - wg.study.progressMs) / 1000));
+  const leftText = typeof fmtDurationCN === 'function' ? fmtDurationCN(leftSec) : `${leftSec} 秒`;
+  return `正在武馆研习【${label}】｜进度 ${pct}%（约剩 ${leftText}）`;
+}
+
+function cancelWuguanStudy(showMsg = false, silent = false) {
+  const wg = ensureWuguanState();
+  if (!wg.study.active) return false;
+  wg.study.active = false;
+  wg.study.weaponKey = '';
+  wg.study.progressMs = 0;
+  wg.study.lastTickAt = 0;
+  updateWuguanUI();
+  updateTrainingUI();
+  if (showMsg && !silent) {
+    showToast('兵器研习已取消，本次未进入冷却');
+  }
+  return true;
+}
+
+function startWuguanStudy(weaponKey) {
+  if (!player.surname || !storyFlags.arrivedCapital || !storyFlags.capitalPeiTalkDone) return false;
+  if (!MARTIAL_KEYS.includes(weaponKey)) return false;
+  if (battleActive()) {
+    showToast('战斗中无法研习兵器');
+    return false;
+  }
+  const cdLeft = getWuguanStudyCdLeft();
+  if (cdLeft > 0) {
+    const cdText = typeof fmtDurationCN === 'function' ? fmtDurationCN(Math.ceil(cdLeft / 1000)) : `${Math.ceil(cdLeft / 1000)}秒`;
+    showToast(`研习兵器冷却中，还需 ${cdText}`);
+    return false;
+  }
+
+  stopTraining();
+  if (typeof stopPainting === 'function') stopPainting(true);
+  cancelFishing();
+
+  const wg = ensureWuguanState();
+  wg.study = {
+    active: true,
+    weaponKey,
+    progressMs: 0,
+    lastTickAt: typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()
+  };
+
+  closeWuguanModal();
+  updateWuguanUI();
+  updateTrainingUI();
+  saveGame();
+
+  const label = MARTIAL_LABELS[weaponKey] || weaponKey;
+  showToast(`开始在武馆研习【${label}】，需时 2 分钟`);
+  return true;
+}
+
+function wuguanStudyTick() {
+  if (!player.surname) return;
+  const wg = ensureWuguanState();
+  if (!wg.study.active || !wg.study.weaponKey) return;
+  const now = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
+  if (!wg.study.lastTickAt) {
+    wg.study.lastTickAt = now;
+    return;
+  }
+  const dt = Math.max(0, now - wg.study.lastTickAt);
+  wg.study.lastTickAt = now;
+  if (dt <= 0) return;
+
+  wg.study.progressMs += dt;
+  if (wg.study.progressMs >= WUGUAN_STUDY_DURATION_MS) {
+    const key = wg.study.weaponKey;
+    wg.study = { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 };
+    wg.studyCdAt = Date.now() + WUGUAN_STUDY_CD_MS;
+    player[key] = (Number(player[key]) || 0) + WUGUAN_STUDY_GAIN;
+    const label = MARTIAL_LABELS[key] || key;
+    const msg = `在武馆研习【${label}】有得，${label} +${WUGUAN_STUDY_GAIN}`;
+    addIntel(`${msg}。`, 'good');
+    updateAttrUI();
+    renderSkills();
+    updateTrainingUI();
+    updateWuguanUI();
+    saveGame();
+    showToast(msg);
+    return;
+  }
+  updateWuguanUI();
+}
+
+function toggleWuguanWeaponPicker() {
+  const picker = $('wuguanWeaponPicker');
+  if (!picker) return;
+  if (isWuguanStudyActive()) {
+    showToast('当前正在研习兵器，若想更换请先在西巷中止研习');
+    return;
+  }
+  const cdLeft = getWuguanStudyCdLeft();
+  if (cdLeft > 0) {
+    const cdText = typeof fmtDurationCN === 'function' ? fmtDurationCN(Math.ceil(cdLeft / 1000)) : `${Math.ceil(cdLeft / 1000)}秒`;
+    showToast(`研习兵器冷却中，还需 ${cdText}`);
+    return;
+  }
+  const show = picker.style.display === 'none';
+  picker.style.display = show ? '' : 'none';
+}
+
+function updateWuguanUI() {
+  const wg = ensureWuguanState();
+  const barWrap = $('wuguanStudyBarWrap');
+  if (barWrap) {
+    const showBar = !!(storyFlags.arrivedCapital && storyFlags.capitalPeiTalkDone && wg.study.active && wg.study.weaponKey);
+    barWrap.style.display = showBar ? '' : 'none';
+    if (showBar) {
+      const label = MARTIAL_LABELS[wg.study.weaponKey] || wg.study.weaponKey;
+      const pct = Math.min(100, Math.max(0, (wg.study.progressMs / WUGUAN_STUDY_DURATION_MS) * 100));
+      const leftSec = Math.max(1, Math.ceil((WUGUAN_STUDY_DURATION_MS - wg.study.progressMs) / 1000));
+      const leftText = typeof fmtDurationCN === 'function' ? fmtDurationCN(leftSec) : `${leftSec} 秒`;
+      const txtEl = $('wuguanStudyText');
+      if (txtEl) txtEl.textContent = `正在研习【${label}】 · ${Math.floor(pct)}%（约剩 ${leftText}）`;
+      const fillEl = $('wuguanStudyFill');
+      if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+    }
+  }
+
+  const modal = $('wuguanModal');
+  if (!modal || !modal.classList.contains('show')) return;
+
+  const expNext = getWuguanDiscipleExpGain(wg.discipleWins);
+  const statusEl = $('wuguanModalStatus');
+  if (statusEl) {
+    statusEl.textContent = `已胜武馆弟子 ${wg.discipleWins} 次（下次获胜基础经验：${expNext}，将按修炼效率结算给当前选修武功）。`;
+  }
+
+  const dCd = getWuguanDiscipleCdLeft();
+  const dMeta = $('wuguanDiscipleMeta');
+  if (dMeta) {
+    if (dCd > 0) {
+      const t = typeof fmtDurationCN === 'function' ? fmtDurationCN(Math.ceil(dCd / 1000)) : `${Math.ceil(dCd / 1000)}秒`;
+      dMeta.textContent = `冷却中：还剩 ${t}`;
+    } else {
+      dMeta.textContent = '冷却：就绪（冷却 10 分钟，胜后弟子会变强）';
+    }
+  }
+
+  const sCd = getWuguanStudyCdLeft();
+  const sMeta = $('wuguanStudyMeta');
+  if (sMeta) {
+    if (wg.study.active) {
+      const label = MARTIAL_LABELS[wg.study.weaponKey] || wg.study.weaponKey;
+      const leftSec = Math.max(1, Math.ceil((WUGUAN_STUDY_DURATION_MS - wg.study.progressMs) / 1000));
+      const t = typeof fmtDurationCN === 'function' ? fmtDurationCN(leftSec) : `${leftSec}秒`;
+      sMeta.textContent = `正在研习【${label}】，约剩 ${t}`;
+    } else if (sCd > 0) {
+      const t = typeof fmtDurationCN === 'function' ? fmtDurationCN(Math.ceil(sCd / 1000)) : `${Math.ceil(sCd / 1000)}秒`;
+      sMeta.textContent = `冷却中：还剩 ${t}`;
+    } else {
+      sMeta.textContent = '耗时 2 分钟 · 自选一门武学 +10 · 冷却 15 分钟';
+    }
+  }
+
+  const mTitle = $('wuguanMasterTitle');
+  const mMeta = $('wuguanMasterMeta');
+  if (mTitle) mTitle.textContent = '踢馆';
+  if (mMeta) {
+    if (!wg.masterDefeated) {
+      mMeta.textContent = '挑战武馆馆主（实力为弟子的 250%）';
+    } else if (!wg.longjinGifted) {
+      mMeta.textContent = '馆主已被你揍服，再去看看他说些什么';
+    } else {
+      mMeta.textContent = '已击败馆主并获赠《龙筋虎骨功》';
+    }
+  }
+}
+
+function openWuguanModal() {
+  const modal = $('wuguanModal');
+  if (!modal) return;
+  const picker = $('wuguanWeaponPicker');
+  if (picker) picker.style.display = 'none';
+  const grid = $('wuguanWeaponGrid');
+  if (grid && !grid.dataset.built) {
+    grid.innerHTML = MARTIAL_KEYS.map(k =>
+      `<button type="button" class="wuguan-weapon-btn" data-wg-weapon="${k}">${escapeHtml(MARTIAL_LABELS[k])}</button>`
+    ).join('');
+    grid.addEventListener('click', e => {
+      const btn = e.target.closest('[data-wg-weapon]');
+      if (!btn) return;
+      startWuguanStudy(btn.dataset.wgWeapon);
+    });
+    grid.dataset.built = '1';
+  }
+  modal.classList.add('show');
+  updateWuguanUI();
+}
+
+function closeWuguanModal() {
+  const modal = $('wuguanModal');
+  if (modal) modal.classList.remove('show');
+}
+
 /* 计算羁绊角色通过武功获得的属性加成（不吃玩家见微知著倍率；每 10 羁绊提升 0.5% 每重武功收益；青鸢/飞石破/淬火呼吸法在各自专用 getter 中统一计算，此处跳过以免重复） */
 function getBondExtraMartialStats(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
@@ -3488,7 +4130,7 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
   const extra = {
     fist: 0, sword: 0, blade: 0, changbing: 0, qimen: 0, hidden: 0,
     neili: 0, con: 0, root: 0, comp: 0, luck: 0, speed: 0, accuracy: 0, evasion: 0, conMult: 1,
-    medicine: 0, hpRegen: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
+    medicine: 0, hpRegen: 0, bonusDR: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
   };
   const mine = Array.isArray(player.skills) ? player.skills : [];
 
@@ -3531,8 +4173,9 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
       return;
     }
     if (id === 'qiangshen') {
-      extra.con += 2 + lv * 2 * m + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 100 : 0) + (lv > 50 ? (lv - 50) * 2 * m : 0);
+      extra.con += 2 + lv * 2 * m + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 100 : 0) + (lv > 50 ? (lv - 50) * 10 : 0);
       if (typeof getQiangshenRootBonus === 'function') extra.root += getQiangshenRootBonus(lv);
+      if (lv >= 50) extra.bonusDR += 500;
       if (lv >= 100) extra.conMult *= 1.2;
       return;
     }
@@ -3598,6 +4241,14 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
       if (lv >= 35) { extra.hpRegen += 100; extra.yijiPoints += 20; }
       extra.evasion += lv * 0.004 * m;
       if (lv >= 50) extra.conMult *= 1.12;
+      return;
+    }
+    if (id === 'longjin') {
+      extra.con += lv * 3.5 * m + (lv >= 10 ? 35 : 0) + (lv >= 30 ? 125 : 0) + (lv >= 50 ? 275 : 0);
+      if (lv >= 20) { extra.accuracy += 0.12; extra.evasion += 0.07; extra.yijiPoints += 3; }
+      if (lv >= 30) extra.bonusDR += 350;
+      if (lv >= 40) { extra.speed += 0.2; extra.accuracy += 0.20; extra.evasion += 0.09; extra.yijiPoints += 5; }
+      if (lv >= 50) { extra.root += 15; extra.bonusDR += 700; }
       return;
     }
 
@@ -4579,6 +5230,11 @@ function loadGame() {
     Object.keys(player.teachCd).forEach(k => {
       if (!Number.isFinite(Number(player.teachCd[k]))) delete player.teachCd[k];
     });
+    ensureWuguanState();
+    /* 刷新或读档视作打断研习：重置进行中研习进度但不触发冷却 */
+    if (player.wuguan.study.active) {
+      player.wuguan.study = { active: false, weaponKey: '', progressMs: 0, lastTickAt: 0 };
+    }
     battle.stage = data.battleStage || 1;
     battle.enemies = [];
     battle.allies = [];
@@ -4587,6 +5243,7 @@ function loadGame() {
     battle.sparNpcId = '';
     battle.dreamId = '';
     battle.storyBattleId = '';
+    battle.wuguanKind = '';
     battle.whiteRobe = null;
     battle.lastWeirdPoisonAt = 0;
     player.maxHp = getMaxHp();
@@ -4704,6 +5361,7 @@ function resetGame() {
     const ov = $('cookingOverlay');
     if (ov) ov.classList.remove('show');
     if (typeof closeFarm === 'function') closeFarm();
+    if (typeof closeWuguanModal === 'function') closeWuguanModal();
 
     localStorage.removeItem('wuxia_save_v1');
     player.surname = '';
@@ -4719,6 +5377,7 @@ function resetGame() {
     player.techniques = [];
     player.inventory = [];
     player.farm = typeof defaultFarmState === 'function' ? defaultFarmState() : { plots: [] };
+    player.wuguan = defaultWuguanState();
     player.medicineLessonCount = 0;
     player.cookCount = 0;
     player.paintingsDrawn = 0;
@@ -5046,6 +5705,7 @@ function applyImportedSave(data) {
   battle.sparNpcId = '';
   battle.dreamId = '';
   battle.storyBattleId = '';
+  battle.wuguanKind = '';
   battle.whiteRobe = null;
   battle.lastWeirdPoisonAt = 0;
   battle.pozhan = 0;
@@ -5070,7 +5730,7 @@ function applyImportedSave(data) {
   dialogSkipFn = null;
   waitClickActive = false;
 
-  ['bagModal', 'bondModal', 'departModal', 'arriveModal', 'farmOverlay', 'farmPickerModal', 'farmConfirmModal', 'strategyOverlay', 'bondBattleStrategyOverlay', 'studyOverlay', 'saveTransferModal', 'saveImportConfirmModal'].forEach(id => {
+  ['bagModal', 'bondModal', 'departModal', 'arriveModal', 'wuguanModal', 'farmOverlay', 'farmPickerModal', 'farmConfirmModal', 'strategyOverlay', 'bondBattleStrategyOverlay', 'studyOverlay', 'saveTransferModal', 'saveImportConfirmModal'].forEach(id => {
     const el = $(id);
     if (el) el.classList.remove('show');
   });
@@ -5314,6 +5974,7 @@ $('battleLeaveBtn').addEventListener('click', () => {
   battle.sparNpcId = '';
   battle.dreamId = '';
   battle.storyBattleId = '';
+  battle.wuguanKind = '';
   battle.whiteRobe = null;
   battle.lastWeirdPoisonAt = 0;
   battle.pozhan = 0;
@@ -5457,6 +6118,7 @@ $('startBtn').addEventListener('click', () => {
   player.trainingLastTick = Date.now();
   player.inventory = [];
   player.farm = typeof defaultFarmState === 'function' ? defaultFarmState() : { plots: [] };
+  player.wuguan = defaultWuguanState();
   player.techniques = [];
   player.bondXiaPuying = 50;
   player.bondPeiWenxiu = 0;
@@ -5697,6 +6359,7 @@ function loadGameFromMenu() {
   updateNeiLiDisplays();
   updateFishingBtn();
   updateLuoyingBtn();
+  if (typeof updateWuguanUI === 'function') updateWuguanUI();
   if (typeof updateOfflineBonusUI === 'function') updateOfflineBonusUI();
   switchTab('main');
   if (offlineReport) {

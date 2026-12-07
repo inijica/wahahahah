@@ -264,9 +264,19 @@
                 <div class="place-name">西 巷</div>
                 <div class="place-desc">朱雀街西侧的一条深巷，青石板路蜿蜒幽静，往来多是江湖客与三教九流，偶尔也能撞见些寻衅滋事的弟子门人。</div>
                 <div class="npc-row" id="westAlleyNpcs">
+                  <div class="npc-box" id="npcWuguan" style="display:none">武 馆</div>
                   <div class="npc-box" id="npcQingchengDizi" style="display:none">青 城 弟 子</div>
                   <div class="npc-box" id="npcShishu" style="display:none">师 叔 ？</div>
                   <div class="npc-box npc-master" id="npcLaoShishu" style="display:none">老 师 叔</div>
+                </div>
+                <div id="wuguanStudyBarWrap" class="wuguan-study-bar-wrap" style="display:none">
+                  <div class="wuguan-study-head">
+                    <span id="wuguanStudyText">正在研习兵器……</span>
+                    <button type="button" id="wuguanStudyCancelBtn" class="wuguan-study-cancel">中止研习</button>
+                  </div>
+                  <div class="cooking-progress wuguan-study-progress">
+                    <div class="cooking-progress-bar" id="wuguanStudyFill"></div>
+                  </div>
                 </div>
               </div>
               <div class="place-card" id="capitalTianjie" style="display:none">
@@ -652,6 +662,35 @@
       <div class="bag-modal-actions">
         <button type="button" id="arriveConfirmBtn">确定</button>
         <button type="button" id="arriveCancelBtn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="wuguanModal" class="bag-modal">
+    <div class="bag-modal-box wuguan-modal-box">
+      <div class="bag-modal-title">西 巷 · 武 馆</div>
+      <div class="bag-modal-desc">院内青砖铺地，兵器架上刀枪剑戟一应俱全，几名弟子正对着木桩演练套路，馆主背着手站在廊下喝茶。</div>
+      <div id="wuguanModalStatus" class="wuguan-modal-status"></div>
+      <div class="wuguan-modal-actions">
+        <button type="button" id="wuguanDiscipleBtn" class="bond-modal-item">
+          <span>与弟子对练</span>
+          <small id="wuguanDiscipleMeta">冷却：就绪</small>
+        </button>
+        <button type="button" id="wuguanStudyBtn" class="bond-modal-item">
+          <span>研习兵器</span>
+          <small id="wuguanStudyMeta">耗时 2 分钟 · 对应武学 +10 · 冷却 15 分钟</small>
+        </button>
+        <div id="wuguanWeaponPicker" class="wuguan-weapon-picker" style="display:none">
+          <div class="wuguan-weapon-tip">选择一门兵器研习（选择后返回主界面开始读条，中途打断将取消且不进冷却）：</div>
+          <div id="wuguanWeaponGrid" class="wuguan-weapon-grid"></div>
+        </div>
+        <button type="button" id="wuguanMasterBtn" class="bond-modal-item">
+          <span id="wuguanMasterTitle">踢馆</span>
+          <small id="wuguanMasterMeta">挑战武馆馆主</small>
+        </button>
+      </div>
+      <div class="bag-modal-actions" style="margin-top:12px">
+        <button type="button" id="wuguanCloseBtn">关闭</button>
       </div>
     </div>
   </div>

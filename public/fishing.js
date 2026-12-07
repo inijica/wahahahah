@@ -58,6 +58,7 @@ function startFishing(plannedStartAt) {
     stopTraining();
     if (typeof stopPainting === 'function') stopPainting();
   }
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
 
   fishing.running = true;
   fishing.nextStartAt = 0;

@@ -5,7 +5,7 @@ const FISH_EFFECTS = {
   baitiao:   { stat: 'neiLi',        baseValue: 0.105625, legacyPerWeight: 0.507,      label: '内力' },
   chilinyu:  { stat: 'neiLi',        baseValue: 0.299,    legacyPerWeight: 0.6540625,  label: '内力' },
   bailingyu: { stat: 'qinggongExp',  baseValue: 838.35,   label: '轻功经验' },
-  xishiban:  { stat: 'constitution', baseValue: 0.5544,   label: '体魄' },
+  xishiban:  { stat: 'constitution', baseValue: 0.49896,  label: '体魄' },
   hongwei:   { stat: 'neiLi',        baseValue: 1.16064,  label: '内力' },
   qingyu:    { stat: 'root',         baseValue: 0.0504,   label: '根骨' }
 };
@@ -182,12 +182,16 @@ function grantFishEffect(fishId, gain, sourceLabel) {
     }
     const gained = grantItemSkillExp(sk, gain);
     if (typeof renderSkills === 'function') renderSkills();
-    showToast(`吃下${sourceLabel}，${sk.name}经验 +${Math.round(gained)}`);
+    const msg = `吃下${sourceLabel}，${sk.name}经验 +${Math.round(gained)}`;
+    showToast(msg);
+    if (!_toastSuppressStack && typeof addIntel === 'function') addIntel(msg, 'good');
     return true;
   }
   player[eff.stat] = (Number(player[eff.stat]) || 0) + gain;
   const decimals = eff.stat === 'neiLi' ? 3 : 4;
-  showToast(`吃下${sourceLabel}，${eff.label} +${gain.toFixed(decimals)}`);
+  const msg = `吃下${sourceLabel}，${eff.label} +${gain.toFixed(decimals)}`;
+  showToast(msg);
+  if (!_toastSuppressStack && typeof addIntel === 'function') addIntel(msg, 'good');
   return true;
 }
 
@@ -196,7 +200,9 @@ function grantVegEffect(vegId, gain, sourceLabel) {
   if (!eff || !(gain > 0)) return false;
   player[eff.stat] = (Number(player[eff.stat]) || 0) + gain;
   const decimals = eff.stat === 'neiLi' ? 3 : 4;
-  showToast(`吃下${sourceLabel}，${eff.label} +${gain.toFixed(decimals)}`);
+  const msg = `吃下${sourceLabel}，${eff.label} +${gain.toFixed(decimals)}`;
+  showToast(msg);
+  if (!_toastSuppressStack && typeof addIntel === 'function') addIntel(msg, 'good');
   return true;
 }
 
@@ -248,7 +254,7 @@ const ITEM_DEFS = {
   bailingyu: {
     name: '白翎鱼',
     type: '鱼',
-    desc: '京城外清溪中游速极快的银白细鱼，尾鳍如羽翎般轻盈。食用后增加所修轻功经验（乘以对应轻功的修炼效率）。',
+    desc: '京城外清溪中游速极快的银白细鱼，尾鳍如羽翎般轻盈。',
     usable: true,
     use: (item) => {
       const d = item.data || {};
@@ -387,7 +393,9 @@ const ITEM_DEFS = {
       player.luck = (Number(player.luck) || 0) + 1;
       player.root = (Number(player.root) || 0) + 1;
       player.comp = (Number(player.comp) || 0) + 1;
-      showToast('服下大还丹，定力、根骨、悟性 +1');
+      const msg = '服下大还丹，定力、根骨、悟性 +1';
+      showToast(msg);
+      if (!_toastSuppressStack && typeof addIntel === 'function') addIntel(msg, 'good');
       return true;
     }
   },
@@ -457,7 +465,9 @@ const ITEM_DEFS = {
         }
       }
       if (!parts.length) return false;
-      showToast(`吃下${d.name || '蔬菜炖鱼'}，${parts.join('、')}`);
+      const msg = `吃下${d.name || '蔬菜炖鱼'}，${parts.join('、')}`;
+      showToast(msg);
+      if (!_toastSuppressStack && typeof addIntel === 'function') addIntel(msg, 'good');
       return true;
     }
   },

@@ -31,6 +31,7 @@ const battle = {
   sparNpcId: '',
   dreamId: '',
   storyBattleId: '',
+  wuguanKind: '',
   whiteRobe: null,
   forfeited: false,
   jiumaiNextAt: 0,
@@ -286,6 +287,7 @@ function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
     hp: maxHp,
     maxHp,
     hpRegen: (Number(extraStats.hpRegen) || 0),
+    bonusDR: (Number(extraStats.bonusDR) || 0),
     speed: getBondSpeed(cid),
     con,
     neiLi: bondNeiLi,
@@ -2612,7 +2614,11 @@ function winBattle() {
 
   const first = battle.enemies[0] || {};
   const npcId = battle.sparNpcId || first.npcId;
-  if (battle.dreamId) {
+  const wuguanKind = battle.wuguanKind;
+  if (wuguanKind && typeof handleWuguanBattleEnd === 'function') {
+    handleWuguanBattleEnd(wuguanKind, 'win');
+    battle.wuguanKind = '';
+  } else if (battle.dreamId) {
     if (typeof handleDreamWin === 'function') handleDreamWin(battle.dreamId);
     battle.dreamId = '';
   } else if (typeof isBondCharId === 'function' ? isBondCharId(npcId) : npcId === BOND_SPAR_ID) {
@@ -2625,7 +2631,7 @@ function winBattle() {
   if (typeof restorePreBattleAction === 'function') restorePreBattleAction();
   updateBattleUI();
   saveGame();
-  if (!isBattleTabVisible()) showToast(`切磋胜利，击败了${names}`);
+  if (!isBattleTabVisible() && !wuguanKind) showToast(`切磋胜利，击败了${names}`);
   if (battle.storyBattleId && typeof handleStoryBattleEnd === 'function') {
     handleStoryBattleEnd('win');
   }
@@ -2635,13 +2641,19 @@ function loseBattle() {
   battle.over = true;
   battleRunning = false;
   battle.dreamId = '';
+  const wuguanKind = battle.wuguanKind;
+  battle.wuguanKind = '';
   stopBattleEngine();
   if (typeof restorePreBattleAction === 'function') restorePreBattleAction();
   const names = battle.enemies.map(f => f.name).join('、');
-  addLog(`你被 ${names} 击败，调息再战。（切磋失败不进入冷却）`, 'win');
+  if (wuguanKind && typeof handleWuguanBattleEnd === 'function') {
+    handleWuguanBattleEnd(wuguanKind, 'lose');
+  } else {
+    addLog(`你被 ${names} 击败，调息再战。（切磋失败不进入冷却）`, 'win');
+  }
   updateBattleUI();
   saveGame();
-  if (!isBattleTabVisible()) showToast(`你被${names}击败了`);
+  if (!isBattleTabVisible() && !wuguanKind) showToast(`你被${names}击败了`);
   if (battle.storyBattleId && typeof handleStoryBattleEnd === 'function') {
     handleStoryBattleEnd('lose');
   }
@@ -2654,14 +2666,20 @@ function forfeitBattle() {
   battle.forfeited = true;
   battleRunning = false;
   battle.dreamId = '';
+  const wuguanKind = battle.wuguanKind;
+  battle.wuguanKind = '';
   stopBattleEngine();
   player.hp = Math.max(1, player.hp);
   if (typeof restorePreBattleAction === 'function') restorePreBattleAction();
-  addLog(`你收手退开，放弃了与 ${names} 的切磋。`, '');
-  addIntel(`你放弃了与${names}的切磋。`, '');
+  if (wuguanKind && typeof handleWuguanBattleEnd === 'function') {
+    handleWuguanBattleEnd(wuguanKind, 'forfeit');
+  } else {
+    addLog(`你收手退开，放弃了与 ${names} 的切磋。`, '');
+    addIntel(`你放弃了与${names}的切磋。`, '');
+  }
   updateBattleUI();
   saveGame();
-  if (!isBattleTabVisible()) showToast('已放弃战斗');
+  if (!isBattleTabVisible() && !wuguanKind) showToast('已放弃战斗');
   if (battle.storyBattleId && typeof handleStoryBattleEnd === 'function') {
     handleStoryBattleEnd('lose');
   }

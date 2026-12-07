@@ -1914,6 +1914,27 @@ ${branchText}
       saveGame();
       showToast(`丹生经验+${expStr}`);
     }
+  },
+  wuguanMasterMercy: {
+    speaker: '武 馆 馆 主',
+    text: () => `馆主一见你又跨进门槛，吓得手里的茶盖“当啷”掉在桌上，连忙摆手求饶：
+“哎哟喂！大侠饶命，大侠高抬贵手，真别再踢馆啦！上次那几下到现在我坐椅子还得垫两个软垫呢！”
+他颤颤巍巍地从柜底摸出一本压在砖头下头的发黄线装册子，双手捧到你面前：
+“这……这是我们武馆传下来的外功秘籍，叫《龙筋虎骨功》。可这功法门槛高、脾气怪，馆里上上下下练了几十年没一个学会的，全当垫桌脚使了！大侠神功盖世，这本秘籍就献给您，只求大侠高抬贵手放过小的吧！”`,
+    options: [
+      {
+        label: '收下《龙筋虎骨功》，摆手放他一马',
+        next: 'end',
+        onSelect: () => {
+          if (typeof grantWuguanLongjinSkill === 'function') grantWuguanLongjinSkill();
+        }
+      }
+    ]
+  },
+  wuguanMasterAlreadyBegged: {
+    speaker: '武 馆 馆 主',
+    text: () => `馆主隔着三丈远便作揖如捣蒜：“大侠饶命！馆里唯一值钱的《龙筋虎骨功》都已经献给您了，眼下只剩门口那把扫地大扫帚，您就放过小的吧！”`,
+    options: []
   }
 };
 

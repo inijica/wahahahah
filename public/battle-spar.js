@@ -46,6 +46,7 @@ function startSpar(npcId) {
   cancelFishing();
   stopTraining();
   if (typeof stopPainting === 'function') stopPainting(true);
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   stopBattleEngine();
   battleRunning = false;
 
@@ -64,6 +65,7 @@ function startSpar(npcId) {
   battle.sparNpcId = npcId;
   battle.dreamId = '';
   battle.storyBattleId = '';
+  battle.wuguanKind = '';
   battle.whiteRobe = null;
   battle.forfeited = false;
   if (typeof initBattleEvents === 'function') initBattleEvents(npcId);

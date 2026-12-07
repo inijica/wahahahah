@@ -76,6 +76,17 @@ function shiftTimeAnchoredTimestamps(bonusMs) {
       else player.teachCd[k] = next;
     });
   }
+
+  if (player.wuguan && typeof player.wuguan === 'object') {
+    if (Number.isFinite(Number(player.wuguan.discipleCdAt)) && player.wuguan.discipleCdAt > 0) {
+      const nextD = Number(player.wuguan.discipleCdAt) - bonusMs;
+      player.wuguan.discipleCdAt = nextD <= now ? 0 : nextD;
+    }
+    if (Number.isFinite(Number(player.wuguan.studyCdAt)) && player.wuguan.studyCdAt > 0) {
+      const nextS = Number(player.wuguan.studyCdAt) - bonusMs;
+      player.wuguan.studyCdAt = nextS <= now ? 0 : nextS;
+    }
+  }
 }
 
 /* 推进游戏内虚拟时钟：奖励时间未耗尽的部分以 2 倍速前进 */

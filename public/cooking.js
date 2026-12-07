@@ -499,6 +499,7 @@ function startCooking() {
     cookingState.pending = consumed;
   }
 
+  if (typeof cancelWuguanStudy === 'function') cancelWuguanStudy(false, true);
   cookingState.running = true;
   cookingState.startAt = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
 
