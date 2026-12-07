@@ -1120,7 +1120,7 @@ function getXiejinRate(enemyValue = 0, myPoints = getXiejinPoints()) {
   return calcFiveSkillRate(myPoints, enemyValue);
 }
 function getXiejinReduce(neiLi = getTotalNeiLi(), xiejinPoints = getXiejinPoints()) {
-  return Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 50);
+  return (Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 100)) / 2.5;
 }
 
 const MARTIAL_KEYS = ['fist', 'blade', 'sword', 'changbing', 'qimen', 'hidden'];
