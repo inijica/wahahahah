@@ -104,6 +104,17 @@ function getItemDisplayName(slot) {
 
 let bagSelectedIndex = null;
 
+function formatBagSkillExpText(label, baseGain) {
+  const qg = typeof findTargetQinggongSkill === 'function' ? findTargetQinggongSkill() : null;
+  if (qg && typeof getItemSkillExpGain === 'function' && typeof getItemSkillExpMult === 'function') {
+    const mult = getItemSkillExpMult(qg);
+    const actual = getItemSkillExpGain(qg, baseGain);
+    const multStr = typeof formatPercent === 'function' ? formatPercent(mult) : `${Math.round(mult * 100)}%`;
+    return `基础${label} +${Math.round(baseGain)}（乘以${qg.name}修炼效率 ${multStr}，实际 +${Math.round(actual)}）`;
+  }
+  return `基础${label} +${Math.round(baseGain)}（受对应轻功修炼效率加成）`;
+}
+
 function getBagItemDesc(slot) {
   const def = ITEM_DEFS[slot.id];
   if (!def) return '';
@@ -120,8 +131,10 @@ function getBagItemDesc(slot) {
     const gain = typeof getCookedFishGain === 'function'
       ? getCookedFishGain(slot.data)
       : (Number(slot.data.weight) || 0) * (eff ? eff.legacyPerWeight || 0 : 0) * (Number(slot.data.effectMult) || 1);
-    const valStr = eff && eff.stat === 'qinggongExp' ? Math.round(gain).toString() : gain.toFixed(4);
-    return `以${fishDef ? fishDef.name : '鱼'}烤制而成。食用后${eff ? eff.label : '属性'} +${valStr}`;
+    const gainText = eff && eff.stat === 'qinggongExp'
+      ? formatBagSkillExpText(eff.label, gain)
+      : `${eff ? eff.label : '属性'} +${gain.toFixed(4)}`;
+    return `以${fishDef ? fishDef.name : '鱼'}烤制而成。食用后${gainText}`;
   }
   if (slot.id === 'shuizhuShucai' && slot.data) {
     const vegDef = ITEM_DEFS[slot.data.vegId];
@@ -136,8 +149,8 @@ function getBagItemDesc(slot) {
     const vegDef = ITEM_DEFS[slot.data.vegId];
     const gains = typeof getStewedDishGains === 'function' ? getStewedDishGains(slot.data) : [];
     const gainText = gains.map(g => {
-      const valStr = g.stat === 'qinggongExp' ? Math.round(g.gain).toString() : g.gain.toFixed(4);
-      return `${g.label} +${valStr}`;
+      if (g.stat === 'qinggongExp') return formatBagSkillExpText(g.label, g.gain);
+      return `${g.label} +${g.gain.toFixed(4)}`;
     }).join('、');
     return `以${vegDef ? vegDef.name : '蔬菜'}与${fishDef ? fishDef.name : '鱼'}同炖而成。${gainText ? `食用后${gainText}` : ''}`;
   }
@@ -146,8 +159,10 @@ function getBagItemDesc(slot) {
     const gain = typeof getRawFishGain === 'function'
       ? getRawFishGain(slot.id, slot.data)
       : (Number(slot.data.weight) || 0) * (eff.legacyPerWeight || 0);
-    const valStr = eff.stat === 'qinggongExp' ? Math.round(gain).toString() : gain.toFixed(4);
-    return `${def.desc || ''} 食用后${eff.label} +${valStr}`;
+    if (eff.stat === 'qinggongExp') {
+      return `${def.desc || ''} 食用后${formatBagSkillExpText(eff.label, gain)}`;
+    }
+    return `${def.desc || ''} 食用后${eff.label} +${gain.toFixed(4)}`;
   }
   if (typeof VEG_EFFECTS !== 'undefined' && VEG_EFFECTS[slot.id]) {
     const eff = VEG_EFFECTS[slot.id];
@@ -155,6 +170,12 @@ function getBagItemDesc(slot) {
       ? getRawVegGain(slot.id, slot.data)
       : eff.baseValue;
     return `${def.desc || ''} 食用后${eff.label} +${gain.toFixed(4)}`;
+  }
+  if (slot.id === 'chuilunxinwu' && typeof getItemTechniqueExpGain === 'function' && typeof getTechniqueTrainingEfficiencyMult === 'function') {
+    const mult = getTechniqueTrainingEfficiencyMult('fishing');
+    const actual = getItemTechniqueExpGain('fishing', 3500);
+    const multStr = typeof formatPercent === 'function' ? formatPercent(mult) : `${Math.round(mult * 100)}%`;
+    return `${def.desc || ''}（当前渔者修炼加成 ${multStr}，实际 +${Math.round(actual)}）`;
   }
   return def.desc || '';
 }

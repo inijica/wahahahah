@@ -4,18 +4,18 @@ const FISH_EFFECTS = {
   caoyu:     { stat: 'constitution', baseValue: 0.10075,  legacyPerWeight: 0.014625,   label: '体魄' },
   baitiao:   { stat: 'neiLi',        baseValue: 0.105625, legacyPerWeight: 0.507,      label: '内力' },
   chilinyu:  { stat: 'neiLi',        baseValue: 0.299,    legacyPerWeight: 0.6540625,  label: '内力' },
-  bailingyu: { stat: 'qinggongExp',  baseValue: 621,      label: '轻功经验' },
-  xishiban:  { stat: 'constitution', baseValue: 0.168,    label: '体魄' },
-  hongwei:   { stat: 'neiLi',        baseValue: 0.4836,   label: '内力' },
-  qingyu:    { stat: 'root',         baseValue: 0.048,    label: '根骨' }
+  bailingyu: { stat: 'qinggongExp',  baseValue: 838.35,   label: '轻功经验' },
+  xishiban:  { stat: 'constitution', baseValue: 0.5544,   label: '体魄' },
+  hongwei:   { stat: 'neiLi',        baseValue: 1.16064,  label: '内力' },
+  qingyu:    { stat: 'root',         baseValue: 0.0504,   label: '根骨' }
 };
 
 const VEG_EFFECTS = {
-  fanqie:   { stat: 'constitution', baseValue: 0.5,    label: '体魄' },
-  baicai:   { stat: 'neiLi',        baseValue: 2.6,    label: '内力' },
-  shanyao:  { stat: 'root',         baseValue: 0.0375, label: '根骨' },
-  luobo:    { stat: 'comp',         baseValue: 0.0375, label: '悟性' },
-  huanggua: { stat: 'luck',         baseValue: 0.0375, label: '定力' }
+  fanqie:   { stat: 'constitution', baseValue: 0.6,      label: '体魄' },
+  baicai:   { stat: 'neiLi',        baseValue: 2.34,     label: '内力' },
+  shanyao:  { stat: 'root',         baseValue: 0.043125, label: '根骨' },
+  luobo:    { stat: 'comp',         baseValue: 0.043125, label: '悟性' },
+  huanggua: { stat: 'luck',         baseValue: 0.043125, label: '定力' }
 };
 
 const PAINTING_STYLES = {
@@ -99,6 +99,78 @@ function findTargetQinggongSkill() {
   return skills.find(s => s && skillMatchesCategory(s, '轻功')) || null;
 }
 
+/* 物品直接提供的武功 / 技艺经验统一乘以对应修炼效率 / 修炼加成 */
+function getItemSkillExpMult(skill) {
+  if (!skill) return 1;
+  if (typeof getSkillTrainingEfficiency === 'function') {
+    return Math.max(0, Number(getSkillTrainingEfficiency(skill)) || 0);
+  }
+  return 1;
+}
+
+function getItemSkillExpGain(skill, baseExp) {
+  const base = Math.max(0, Number(baseExp) || 0);
+  if (!skill || !(base > 0)) return 0;
+  return base * getItemSkillExpMult(skill);
+}
+
+function grantItemSkillExp(skill, baseExp) {
+  const finalExp = getItemSkillExpGain(skill, baseExp);
+  if (!skill || !(finalExp > 0)) return 0;
+  addSkillExp(skill, finalExp);
+  return finalExp;
+}
+
+function getTechniqueTrainingEfficiencyMult(techId) {
+  if (techId === 'fishing' && typeof getFishingExpMultiplier === 'function') {
+    return Math.max(0, Number(getFishingExpMultiplier()) || 0);
+  }
+  if (techId === 'paoding' && typeof getPaodingExpMultiplier === 'function') {
+    return Math.max(0, Number(getPaodingExpMultiplier()) || 0);
+  }
+  if (techId === 'farmer' && typeof getFarmerExpMultiplier === 'function') {
+    return Math.max(0, Number(getFarmerExpMultiplier()) || 0);
+  }
+  if (techId === 'dansheng' && typeof getDanshengExpMultiplier === 'function') {
+    return Math.max(0, Number(getDanshengExpMultiplier()) || 0);
+  }
+  return 1;
+}
+
+function getItemTechniqueExpGain(techId, baseExp) {
+  const base = Math.max(0, Number(baseExp) || 0);
+  if (!(base > 0)) return 0;
+  return base * getTechniqueTrainingEfficiencyMult(techId);
+}
+
+function grantItemTechniqueExp(techId, baseExp) {
+  const finalExp = getItemTechniqueExpGain(techId, baseExp);
+  if (!(finalExp > 0)) return 0;
+  if (techId === 'fishing' && typeof addFishingExp === 'function') {
+    ensureFishingTechnique();
+    addFishingExp(finalExp);
+    return finalExp;
+  }
+  if (techId === 'paoding' && typeof addPaodingExp === 'function') {
+    ensurePaodingTechnique();
+    addPaodingExp(finalExp);
+    return finalExp;
+  }
+  if (techId === 'farmer' && typeof addFarmerExpRaw === 'function') {
+    const lvUp = addFarmerExpRaw(finalExp);
+    if (lvUp && typeof updateAttrUI === 'function') updateAttrUI();
+    if (typeof renderTechniques === 'function') renderTechniques();
+    if (typeof saveGame === 'function') saveGame();
+    return finalExp;
+  }
+  if (techId === 'dansheng' && typeof addDanshengExp === 'function') {
+    ensureDanshengTechnique();
+    addDanshengExp(finalExp);
+    return finalExp;
+  }
+  return 0;
+}
+
 function grantFishEffect(fishId, gain, sourceLabel) {
   const eff = FISH_EFFECTS[fishId];
   if (!eff || !(gain > 0)) return false;
@@ -108,9 +180,9 @@ function grantFishEffect(fishId, gain, sourceLabel) {
       showToast('尚未习得轻功，无法吸收鱼获中的灵气');
       return false;
     }
-    addSkillExp(sk, gain);
+    const gained = grantItemSkillExp(sk, gain);
     if (typeof renderSkills === 'function') renderSkills();
-    showToast(`吃下${sourceLabel}，${sk.name}经验 +${Math.round(gain)}`);
+    showToast(`吃下${sourceLabel}，${sk.name}经验 +${Math.round(gained)}`);
     return true;
   }
   player[eff.stat] = (Number(player[eff.stat]) || 0) + gain;
@@ -176,7 +248,7 @@ const ITEM_DEFS = {
   bailingyu: {
     name: '白翎鱼',
     type: '鱼',
-    desc: '京城外清溪中游速极快的银白细鱼，尾鳍如羽翎般轻盈。',
+    desc: '京城外清溪中游速极快的银白细鱼，尾鳍如羽翎般轻盈。食用后增加所修轻功经验（乘以对应轻功的修炼效率）。',
     usable: true,
     use: (item) => {
       const d = item.data || {};
@@ -322,12 +394,11 @@ const ITEM_DEFS = {
   chuilunxinwu: {
     name: '《垂纶心悟》',
     type: '心法',
-    desc: '不知何人所著的钓鱼心得，字里行间透着几分闲趣。使用后获得 3500 点钓鱼经验。',
+    desc: '不知何人所著的钓鱼心得，字里行间透着几分闲趣。使用后获得 3500 点基础钓鱼经验（乘以渔者修炼加成）。',
     usable: true,
     use: () => {
-      ensureFishingTechnique();
-      addFishingExp(3500);
-      showToast('参悟《垂纶心悟》，钓鱼经验 +3500');
+      const gained = grantItemTechniqueExp('fishing', 3500);
+      showToast(`参悟《垂纶心悟》，钓鱼经验 +${Math.round(gained)}`);
       return true;
     }
   },
@@ -375,9 +446,9 @@ const ITEM_DEFS = {
       for (const g of gains) {
         if (g.stat === 'qinggongExp') {
           if (qgSkill) {
-            addSkillExp(qgSkill, g.gain);
+            const gained = grantItemSkillExp(qgSkill, g.gain);
             if (typeof renderSkills === 'function') renderSkills();
-            parts.push(`${qgSkill.name}经验 +${Math.round(g.gain)}`);
+            parts.push(`${qgSkill.name}经验 +${Math.round(gained)}`);
           }
         } else {
           player[g.stat] = (Number(player[g.stat]) || 0) + g.gain;
