@@ -32,7 +32,7 @@ const DREAM_DOG_STATS = {
 
 function makeDreamEnemy(name) {
   const s = DREAM_DOG_STATS;
-  const maxHp = Math.round(80 + s.con * 20);
+  const maxHp = Math.round(80 + s.con * 25);
   return {
     name,
     hp: maxHp,
@@ -119,7 +119,7 @@ function makeDreamNpcEnemy(npcId) {
   const M = DREAM_THREE_HEROES_MULT;
   const E = DREAM_THREE_HEROES_EXTRA;
   const con = st.con * M;
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
   const techSkills = Array.isArray(def.techniques) ? def.techniques : [];
   const enemy = {
     name: def.name,
@@ -166,7 +166,7 @@ function makeGiantWhiteRobeEnemy() {
   /* 合体白衣怪人：在原属性基础上整体提升 50% */
   const M = 1.2 * 5 * 1.5;
   const con = s.con * M;
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
   return {
     name: '超大型白衣怪人',
     npcId: 'giantWhiteRobe',
@@ -276,7 +276,7 @@ function makeLubuEnemy(clears = 0) {
   const xiejinPoints = neiLi / 100 + feijiangXiejin;
 
   const ft = getLubuFangtianStats(fangtianLv);
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
 
   return {
     name: '吕布',

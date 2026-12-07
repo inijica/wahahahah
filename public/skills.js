@@ -180,14 +180,23 @@ function getTotalSword() {
 /* 九思剑法伤害：剑法属性，【思进】在【思退】满 9 层后触发，九思剑法伤害 +45%、反击伤害 +100%（百重翻倍为 +90%、+200%） */
 function calcSwordDamage(multiplier, effectMultiplier, enemy, opts) {
   const defMartial = getEnemyMaxMartial(enemy);
-  const martialPart = (getTotalSword() - defMartial / 2) * 2.5;
   const pf = typeof playerFighter === 'function' ? playerFighter() : null;
   const maxLayers = typeof JIUSI_SITUI_MAX === 'number' ? JIUSI_SITUI_MAX : 9;
   const siTuiFull = (Number(pf && pf.siTuiLayers) || 0) >= maxLayers;
   const isCounter = !!(opts && opts.isCounter);
   const doubleSiJin = getJiusiLevel() >= 100;
   const siJin = siTuiFull ? (isCounter ? (doubleSiJin ? 3 : 2) : (doubleSiJin ? 1.9 : 1.45)) : 1;
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * siJin;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalSword(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier * siJin;
 }
 
 /* ========== 太乙伏魔剑 ========== */
@@ -230,8 +239,18 @@ function getTaiyiYijiBonus(level = getTaiyiLevel()) {
 }
 function calcTaiyiDamage(multiplier, effectMultiplier, enemy) {
   const defMartial = getEnemyMaxMartial(enemy);
-  const martialPart = (getTotalSword() - defMartial / 2) * 2.5;
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2;
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalSword(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier;
 }
 
 /* ========== 山君啸月 ========== */
@@ -292,10 +311,20 @@ function getShanjunMianmianBonus(level = getShanjunLevel()) {
 }
 function calcShanjunDamage(multiplier, effectMultiplier, enemy, shanjunLayers = 0, yinjianLevel = 0) {
   const defMartial = getEnemyMaxMartial(enemy);
-  const martialPart = (getTotalBlade() - defMartial / 2) * 2.5;
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
   const perLayer = (Number(yinjianLevel) || 0) >= 35 ? 0.07 : 0.05;
   const layerMult = 1 + Math.max(0, Math.min(SHANJUN_MAX_LAYERS, Number(shanjunLayers) || 0)) * perLayer;
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * layerMult;
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalBlade(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier * layerMult;
 }
 
 /* ========== 方天画戟法（长兵） ========== */
@@ -343,10 +372,20 @@ function getFangtianYijiBonus(level = getFangtianLevel()) {
 }
 function calcFangtianDamage(multiplier, effectMultiplier, enemy, jishiLayers = 0, jinshenBoost = false) {
   const defMartial = getEnemyMaxMartial(enemy);
-  const martialPart = (getTotalChangbing() - defMartial / 2) * 2.5;
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
   const layerMult = 1 + Math.max(0, Number(jishiLayers) || 0) * 0.08;
   const jinMult = jinshenBoost ? 1.25 : 1;
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * layerMult * jinMult;
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalChangbing(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier * layerMult * jinMult;
 }
 
 /* ========== 虎牢铁壁功（外功） ========== */
@@ -498,12 +537,23 @@ function getPaodingDaoYourenPerLayer(level = getPaodingDaoLevel()) {
   return v;
 }
 
-/* 庖丁刀法伤害：刀法属性，【游刃】无视敌人 50% 防御，【庖丁】按庖丁等级% 提升 */
+/* 庖丁刀法伤害：刀法属性，【游刃】无视敌人 50% 体魄防御，【庖丁】按庖丁等级% 提升 */
 function calcBladeDamage(multiplier, effectMultiplier, enemy, level = getPaodingDaoLevel()) {
   const defMartial = getEnemyMaxMartial(enemy);
-  const martialPart = (getTotalBlade() - (defMartial * 0.5) / 2) * 2.5;
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
   const mult = getPaodingDaoDamageMult(level);
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * mult;
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalBlade(),
+    defMaxMartial: defMartial,
+    multiplier,
+    ignoreConDefRatio: 0.5
+  });
+  return base * effectMultiplier * mult;
 }
 
 /* ========== 飞石破 ========== */
@@ -598,21 +648,60 @@ function getEnemyMaxMartial(enemy) {
   );
 }
 
-/* 【撼山势】每层附加体魄×0.08 的基础伤害，随倍率参与攻防计算；一百重翻倍 */
+/* 统一每段基础伤害公式：
+   每段基础伤害 = max(0, (20 + (攻方内力 - 守方内力) × 0.5 + (攻方体魄 - 守方体魄 × (1 - 无视体魄防御比例)) × 1.5 + (攻方对应武学 - 守方最高武学 / 2) × 2.5) × 招式伤害倍率) + 每段末加值 */
+function calcUnifiedPerSegBase({
+  atkNeiLi = 0,
+  defNeiLi = 0,
+  atkCon = 0,
+  defCon = 0,
+  atkMartial = 0,
+  defMaxMartial = 0,
+  multiplier = 1,
+  ignoreConDefRatio = 0,
+  flatPerHit = 0
+} = {}) {
+  const neiDiff = (Math.max(0, Number(atkNeiLi) || 0) - Math.max(0, Number(defNeiLi) || 0)) * 0.5;
+  const effDefCon = (Number(defCon) || 0) * (1 - Math.min(1, Math.max(0, Number(ignoreConDefRatio) || 0)));
+  const conDiff = ((Number(atkCon) || 0) - effDefCon) * 1.5;
+  const martialDiff = ((Number(atkMartial) || 0) - (Number(defMaxMartial) || 0) / 2) * 2.5;
+  const raw = 20 + neiDiff + conDiff + martialDiff;
+  return Math.max(0, raw * Math.max(0, Number(multiplier) || 0)) + (Number(flatPerHit) || 0);
+}
+
+/* 【撼山势】每次出手按层数附加 体魄×0.08 的固定增伤（一百重翻倍） */
 const HANSHAN_CON_PER_LAYER = 0.08;
 
 function calcHiddenDamage(multiplier, effectMultiplier, enemy) {
-  const defMartial = getEnemyMaxMartial(enemy); // 改为取敌方最高武学
-  const martialPart = (getTotalHidden() - defMartial / 2) * 2.5;
-  return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2;
+  const defMartial = getEnemyMaxMartial(enemy);
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalHidden(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier;
 }
 
-function calcFistDamage(multiplier, effectMultiplier, enemy, hanShiLayers = 0, doubleHanShan = false) {
-  const defMartial = getEnemyMaxMartial(enemy); // 改为取敌方最高武学
-  const martialPart = (getTotalFist() - defMartial / 2) * 2.5;
-  const perLayer = HANSHAN_CON_PER_LAYER * (doubleHanShan ? 2 : 1);
-  const hanShiBonus = Math.max(0, Number(hanShiLayers) || 0) * perLayer * getTotalCon();
-  return (20 + getTotalCon() + martialPart + hanShiBonus) * multiplier * effectMultiplier * 2;
+function calcFistDamage(multiplier, effectMultiplier, enemy) {
+  const defMartial = getEnemyMaxMartial(enemy);
+  const pf = typeof playerFighter === 'function' ? playerFighter() : null;
+  const defNeiLi = enemy && typeof fighterNeiLi === 'function' ? fighterNeiLi(enemy) : (Number(enemy && enemy.neiLi) || 0);
+  const base = calcUnifiedPerSegBase({
+    atkNeiLi: pf && typeof fighterNeiLi === 'function' ? fighterNeiLi(pf) : (typeof getTotalNeiLi === 'function' ? getTotalNeiLi() : 0),
+    defNeiLi,
+    atkCon: getTotalCon(),
+    defCon: Number(enemy && enemy.con) || 0,
+    atkMartial: getTotalFist(),
+    defMaxMartial: defMartial,
+    multiplier
+  });
+  return base * effectMultiplier;
 }
 
 function calcNormalDamage(effectMultiplier) {
@@ -675,7 +764,7 @@ function getExtraDR() {
   return (getQiangshenLevel() >= 50 ? 350 : 0) + (Number(player.bonusDR) || 0) + getHulaoDRBonus() + feijiangDR;
 }
 
-function getMaxHp() { return Math.floor(80 + getTotalCon() * 20); }
+function getMaxHp() { return Math.floor(80 + getTotalCon() * 25); }
 
 function getNeiLiSpeedMultiplier() {
   return 1 + getTotalLuck() * 0.025;
@@ -973,7 +1062,7 @@ function getXiejinReduce(neiLi = getTotalNeiLi(), xiejinPoints = getXiejinPoints
   return Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 50);
 }
 
-const MARTIAL_KEYS = ['fist', 'blade', 'sword', 'changbing', 'qimen'];
+const MARTIAL_KEYS = ['fist', 'blade', 'sword', 'changbing', 'qimen', 'hidden'];
 const MARTIAL_LABELS = { fist: '拳掌', blade: '刀法', sword: '剑法', changbing: '长兵', qimen: '奇门', hidden: '暗器' };
 
 function getPlayerBestMartial() {
@@ -982,7 +1071,8 @@ function getPlayerBestMartial() {
     sword: getTotalSword(),
     blade: getTotalBlade(),
     changbing: getTotalChangbing(),
-    qimen: getTotalQimen()
+    qimen: getTotalQimen(),
+    hidden: getTotalHidden()
   };
   let key = 'fist';
   for (const k of MARTIAL_KEYS) if (values[k] > values[key]) key = k;

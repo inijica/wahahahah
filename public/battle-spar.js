@@ -154,7 +154,7 @@ function makeSparEnemy(npcId) {
   const def = NPC_DEFS[npcId];
   if (!def) return null;
   const st = getNpcStats(npcId);
-  const maxHp = Math.round(80 + st.con * 20);
+  const maxHp = Math.round(80 + st.con * 25);
   const techSkills = Array.isArray(def.techniques) ? def.techniques : [];
   const enemy = {
     name: def.name,

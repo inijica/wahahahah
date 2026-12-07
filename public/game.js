@@ -2492,7 +2492,7 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
   const neiLi = getBondNeiLi(cid);
   const hidden = getBondHidden(cid);
   const speed = getBondSpeed(cid);
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
   const extraStats = getBondExtraMartialStats(cid);
   const shanjunLv = Number(b.levels.shanjun) || 0;
   const xiaozuiLv = Number(b.levels.xiaozui) || 0;
@@ -2715,7 +2715,7 @@ const PEI_WENXIU_STATS = {
 
 function makePeiWenxiuEnemy() {
   const s = PEI_WENXIU_STATS;
-  const maxHp = Math.round(80 + s.con * 20);
+  const maxHp = Math.round(80 + s.con * 25);
   return {
     name: '裴文秀',
     npcId: 'peiWenxiu',
@@ -2873,84 +2873,120 @@ function peiWenxiuTurn(e) {
 }
 
 function peiWenxiuStrike(e, opts) {
-  const target = pickWeightedTarget((battle.allies || []).filter(f => f && f.hp > 0));
-  if (!target) return;
-  const who = target.isPlayer ? '你' : target.name;
-  const defenderHadEvaBuff = !!target.taiyiEvaBuff;
-  const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+  const initialTarget = pickWeightedTarget((battle.allies || []).filter(f => f && f.hp > 0));
+  if (!initialTarget) return;
 
   const own = fighterAttackValue(e, opts.stat);
-  const against = fighterDefenseValue(target, opts.stat);
   const hitsPer = Math.max(1, Number(opts.hits) || 1);
   const bonus = 1 + (Number(opts.damageBonus) || 0);
-  /* 与常规敌方攻击一致：先按段数累计，再统一减去一次减伤 */
-  const perHitRaw = Math.max(0, (20 + own + (own - against / 2) * 2.5) *
-    (Number(opts.multiplier) || 1) * 2 * bonus);
+  const atkNeiLi = fighterNeiLi(e);
+  const atkCon = Number(e.con) || 0;
+  const dealMult = Number(e.damageDealtMult) > 0 ? Number(e.damageDealtMult) : 1;
 
-  if (!opts.guaranteed && typeof consumeLingxuFirstDodge === 'function' && consumeLingxuFirstDodge(target, e, hitsPer)) {
-    return;
-  }
+  let remainingHits = hitsPer;
+  let cur = initialTarget;
 
-  let totalDmg = 0;
-  let hitCount = 0;
-  let evadedCount = 0;
-  for (let i = 0; i < hitsPer; i++) {
-    if (target.hp <= 0) break;
-    if (!opts.guaranteed) {
-      const dodge = resolveAllyDodge(e, target);
-      if (dodge.dodged) { evadedCount++; continue; }
+  while (remainingHits > 0 && !battle.over && e.hp > 0) {
+    const alive = (battle.allies || []).filter(f => f && f.hp > 0);
+    if (!alive.length) break;
+    if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
+    if (!cur) break;
+    const target = cur;
+    const who = target.isPlayer ? '你' : target.name;
+    const defenderHadEvaBuff = !!target.taiyiEvaBuff;
+    const defenderHadYuxuShield = (Number(target.yuxuShield) || 0) > 0;
+    const defenderHadLubuJinshen = !!target.lubuJinshen;
+
+    if (!opts.guaranteed && typeof consumeLingxuFirstDodge === 'function' && consumeLingxuFirstDodge(target, e, remainingHits)) {
+      return;
     }
-    hitCount++;
-  }
 
-  if (hitCount <= 0) {
-    addLog(`${who}侧身避开了${e.name}的【${opts.name}】。`, 'win');
+    const perHitRaw = calcUnifiedPerSegBase({
+      atkNeiLi,
+      defNeiLi: fighterNeiLi(target),
+      atkCon,
+      defCon: Number(target.con) || 0,
+      atkMartial: own,
+      defMaxMartial: fighterDefenseValue(target),
+      multiplier: Number(opts.multiplier) || 1
+    });
+
+    const drAmount = fighterDR(target);
+    const xiejin = typeof resolveAttackXiejin === 'function' ? resolveAttackXiejin(target, e) : { triggered: false, reduce: 0 };
+    const xiejinReduce = xiejin.triggered ? xiejin.reduce : 0;
+    const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, target) : 1;
+    const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, target) : { triggered: false, mult: 1 };
+    const zhuxieCut = !!(yiji.triggered && target.zhuXieBiYi);
+    const takenMult = typeof getFighterEffectiveDamageTakenMult === 'function'
+      ? getFighterEffectiveDamageTakenMult(target)
+      : (Number(target.damageTakenMult) > 0 ? Number(target.damageTakenMult) : 1);
+    let otherMult = bonus * neiMult * dealMult * takenMult;
+    if (yiji.triggered) otherMult *= yiji.mult;
+    if (zhuxieCut) otherMult *= 0.5;
+    const effectivePool = typeof getFighterEffectiveHpPool === 'function'
+      ? getFighterEffectiveHpPool(target)
+      : (Math.max(0, Number(target.hp) || 0) + Math.max(0, Number(target.yuxuShield) || 0));
+
+    let hitCount = 0;
+    let evadedCount = 0;
+    let segmentSum = 0;
+    let batchCalc = { finalDmg: 0, drCut: 0, xiejinCut: 0 };
+
+    while (remainingHits > 0) {
+      remainingHits--;
+      if (!opts.guaranteed) {
+        const dodge = resolveAllyDodge(e, target);
+        if (dodge.dodged) { evadedCount++; continue; }
+      }
+      hitCount++;
+      segmentSum += perHitRaw;
+      batchCalc = calcUnifiedAttackFinalDamage({
+        segmentSum,
+        drAmount,
+        xiejinReduce,
+        otherMult
+      });
+      if (batchCalc.finalDmg >= effectivePool) break;
+    }
+
+    if (hitCount <= 0) {
+      addLog(`${who}侧身避开了${e.name}的【${opts.name}】。`, 'win');
+      if (typeof applyCompleteAttackDefenseReactions === 'function') {
+        applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 0, missSegments: evadedCount, damageApplied: 0 });
+      }
+      if (evadedCount > 0 && typeof tryPlayerJiusiCounter === 'function') {
+        tryPlayerJiusiCounter(e, target, evadedCount);
+      }
+      break;
+    }
+
+    const res = typeof applyUnifiedDamageToSingleTarget === 'function'
+      ? applyUnifiedDamageToSingleTarget(target, batchCalc.finalDmg)
+      : (() => { target.hp -= batchCalc.finalDmg; const k = target.hp <= 0; if (k) target.hp = 0; return { applied: batchCalc.finalDmg, yuxuAbsorbed: 0, killed: k }; })();
+
+    const notes = [];
+    if (hitsPer > 1) notes.push(`${hitCount}段命中`);
+    if (opts.guaranteed) notes.push('必定命中');
+    if (opts.damageBonus) notes.push(`伤害 +${Math.round(opts.damageBonus * 100)}%`);
+    if (evadedCount > 0) notes.push(`${evadedCount}段被闪避`);
+    if (yiji.triggered) notes.push(`一击制敌${zhuxieCut ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
+    if (batchCalc.drCut > 0) notes.push(`减伤抵扣 ${fmtNum(Math.round(batchCalc.drCut * 10) / 10)} 点`);
+    if (batchCalc.xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(batchCalc.xiejinCut * 10) / 10)} 点`);
+    if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
+    if (res.killed) notes.push(`击倒 ${who}`);
+    addLog(`${e.name} 施展【${opts.name}】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
+    shakeCard(target);
+
     if (typeof applyCompleteAttackDefenseReactions === 'function') {
-      applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 0, missSegments: evadedCount });
+      applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: hitCount, missSegments: evadedCount, damageApplied: res.applied });
     }
-    if (evadedCount > 0 && typeof tryPlayerJiusiCounter === 'function') {
+
+    if (res.killed) {
+      addLog(`${who} 倒下了！`, 'dmg');
+      cur = null;
+    } else if (evadedCount > 0 && typeof tryPlayerJiusiCounter === 'function') {
       tryPlayerJiusiCounter(e, target, evadedCount);
     }
-    return;
-  }
-
-  const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, target) : 1;
-  totalDmg = Math.max(0, perHitRaw * hitCount * neiMult - fighterDR(target));
-  const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, target) : { triggered: false, mult: 1 };
-  if (yiji.triggered) totalDmg *= yiji.mult;
-  if (Number(e.damageDealtMult) > 0) totalDmg *= Number(e.damageDealtMult);
-  if (Number(target.damageTakenMult) > 0) totalDmg *= Number(target.damageTakenMult);
-  const xiejin = typeof resolveAttackXiejin === 'function' ? resolveAttackXiejin(target, e) : { triggered: false, reduce: 0 };
-  let xiejinCut = 0;
-  if (xiejin.triggered && totalDmg > 0) {
-    xiejinCut = Math.min(totalDmg, xiejin.reduce);
-    totalDmg = Math.max(0, totalDmg - xiejinCut);
-  }
-  totalDmg = Math.round(totalDmg * 10) / 10;
-  const res = typeof applyDamageToFighter === 'function'
-    ? applyDamageToFighter(target, totalDmg)
-    : (() => { target.hp -= totalDmg; return { applied: totalDmg, yuxuAbsorbed: 0 }; })();
-
-  const notes = [];
-  if (hitsPer > 1) notes.push(`${hitCount}/${hitsPer}段命中`);
-  if (opts.guaranteed) notes.push('必定命中');
-  if (opts.damageBonus) notes.push(`伤害 +${Math.round(opts.damageBonus * 100)}%`);
-  if (evadedCount > 0) notes.push(`${evadedCount}段被闪避`);
-  if (yiji.triggered) notes.push(`一击制敌 ×${yiji.mult.toFixed(2)}`);
-  if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
-  if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
-  addLog(`${e.name} 施展【${opts.name}】，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害${notes.length ? `（${notes.join('，')}）` : ''}`, 'dmg');
-  shakeCard(target);
-
-  if (typeof applyCompleteAttackDefenseReactions === 'function') {
-    applyCompleteAttackDefenseReactions({ attacker: e, defender: target, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: hitCount, missSegments: evadedCount });
-  }
-
-  if (target.hp <= 0) {
-    target.hp = 0;
-    addLog(`${target.isPlayer ? '你' : target.name} 倒下了！`, 'dmg');
-  } else if (evadedCount > 0 && typeof tryPlayerJiusiCounter === 'function') {
-    tryPlayerJiusiCounter(e, target, evadedCount);
   }
 }
 
@@ -2985,39 +3021,51 @@ function peiWenxiuCounter(attacker) {
   const who = attacker.isPlayer ? '你' : attacker.name;
   const defenderHadEvaBuff = !!attacker.taiyiEvaBuff;
   const defenderHadYuxuShield = (Number(attacker.yuxuShield) || 0) > 0;
+  const defenderHadLubuJinshen = !!attacker.lubuJinshen;
   addLog(`【云斟夕露】以云为盏，与夕作露，她立于实地，足尖却好似在云雾之中翩然起舞，${who}一击未中，反遭其连刺数下。`, 'crit');
 
   const own = fighterAttackValue(e, 'sword');
-  const against = fighterDefenseValue(attacker, 'sword');
-  let dmg = (20 + own + (own - against / 2) * 2.5) * 1.25 * 2 * 3;
-  const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, attacker) : 1;
-  dmg = Math.max(0, dmg * neiMult - fighterDR(attacker));
-  const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, attacker) : { triggered: false, mult: 1 };
-  if (yiji.triggered) dmg *= yiji.mult;
-  if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
-  if (Number(attacker.damageTakenMult) > 0) dmg *= Number(attacker.damageTakenMult);
+  const against = fighterDefenseValue(attacker);
+  const perHit = calcUnifiedPerSegBase({
+    atkNeiLi: fighterNeiLi(e),
+    defNeiLi: fighterNeiLi(attacker),
+    atkCon: Number(e.con) || 0,
+    defCon: Number(attacker.con) || 0,
+    atkMartial: own,
+    defMaxMartial: against,
+    multiplier: 1.25
+  });
   const xiejin = typeof resolveAttackXiejin === 'function' ? resolveAttackXiejin(attacker, e) : { triggered: false, reduce: 0 };
-  let xiejinCut = 0;
-  if (xiejin.triggered && dmg > 0) {
-    xiejinCut = Math.min(dmg, xiejin.reduce);
-    dmg = Math.max(0, dmg - xiejinCut);
-  }
-  dmg = Math.round(dmg * 10) / 10;
+  const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, attacker) : 1;
+  const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, attacker) : { triggered: false, mult: 1 };
+  const zhuxieCut = !!(yiji.triggered && attacker.zhuXieBiYi);
+  const takenMult = typeof getFighterEffectiveDamageTakenMult === 'function'
+    ? getFighterEffectiveDamageTakenMult(attacker)
+    : (Number(attacker.damageTakenMult) > 0 ? Number(attacker.damageTakenMult) : 1);
+  let otherMult = neiMult * (Number(e.damageDealtMult) > 0 ? Number(e.damageDealtMult) : 1) * takenMult;
+  if (yiji.triggered) otherMult *= yiji.mult;
+  if (zhuxieCut) otherMult *= 0.5;
+  const calc = calcUnifiedAttackFinalDamage({
+    segmentSum: perHit * 3,
+    drAmount: fighterDR(attacker),
+    xiejinReduce: xiejin.triggered ? xiejin.reduce : 0,
+    otherMult
+  });
 
-  const res = typeof applyDamageToFighter === 'function'
-    ? applyDamageToFighter(attacker, dmg)
-    : (() => { attacker.hp -= dmg; return { applied: dmg, yuxuAbsorbed: 0 }; })();
+  const res = typeof applyUnifiedDamageToSingleTarget === 'function'
+    ? applyUnifiedDamageToSingleTarget(attacker, calc.finalDmg)
+    : (() => { attacker.hp -= calc.finalDmg; const k = attacker.hp <= 0; if (k) attacker.hp = 0; return { applied: calc.finalDmg, yuxuAbsorbed: 0, killed: k }; })();
   const notes = ['必定命中', '3段'];
-  if (yiji.triggered) notes.push(`一击制敌 ×${yiji.mult.toFixed(2)}`);
-  if (xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(xiejinCut * 10) / 10)} 点`);
+  if (yiji.triggered) notes.push(`一击制敌${zhuxieCut ? '（诸邪辟易：受伤 -50%）' : ''} ×${yiji.mult.toFixed(2)}`);
+  if (calc.drCut > 0) notes.push(`减伤抵扣 ${fmtNum(Math.round(calc.drCut * 10) / 10)} 点`);
+  if (calc.xiejinCut > 0) notes.push(`卸劲归元减免 ${fmtNum(Math.round(calc.xiejinCut * 10) / 10)} 点`);
   if (res.yuxuAbsorbed > 0) notes.push(`先天罡气抵消 ${fmtNum(Math.round(res.yuxuAbsorbed * 10) / 10)} 点`);
   addLog(`【反击】${e.name} 剑光连闪，对${who}造成 ${fmtNum(Math.round(res.applied * 10) / 10)} 点伤害（${notes.join('，')}）`, 'dmg');
   shakeCard(attacker);
   if (typeof applyCompleteAttackDefenseReactions === 'function') {
-    applyCompleteAttackDefenseReactions({ attacker: e, defender: attacker, defenderHadEvaBuff, defenderHadYuxuShield, hitSegments: 1, missSegments: 0 });
+    applyCompleteAttackDefenseReactions({ attacker: e, defender: attacker, defenderHadEvaBuff, defenderHadYuxuShield, defenderHadLubuJinshen, hitSegments: 1, missSegments: 0, damageApplied: res.applied });
   }
-  if (attacker.hp <= 0) {
-    attacker.hp = 0;
+  if (res.killed) {
     addLog(`${who} 倒下了！`, 'dmg');
   }
   if (!battle.over) checkBattleEnd();
@@ -3096,7 +3144,7 @@ function makeWestAlleyNpcEnemy(spec) {
 
   const taiyiSt = typeof getTaiyiStats === 'function' ? getTaiyiStats(taiyiLv) : { hits: 7, multiplier: 0.25 };
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(neiLi, yuxuLv) : 0;
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
 
   return {
     name: spec.name,
@@ -3268,7 +3316,7 @@ function makeXieXiaojuEnemy() {
   const xiejinPoints = neiLi / 100;
 
   const shanjunSt = typeof getShanjunStats === 'function' ? getShanjunStats(shanjunLv) : { hits: 3, multiplier: 0.70 };
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
 
   return {
     name: '谢小菊',
@@ -4318,7 +4366,7 @@ function updateAttrUI() {
 
   $('a-hp').textContent = getMaxHp();
   $('a-regen').textContent = getHpRegen();
-  $('a-dr').textContent = fmtNum(Math.round((getTotalCon() + getExtraDR() + getNeiLiDR()) * 10) / 10);
+  $('a-dr').textContent = fmtNum(Math.round(getExtraDR() * 10) / 10);
   $('a-neili-rate').textContent = fmtRate(getNeiLiRatePerMin()) + '/分钟';
   $('a-neili-dmg').textContent = fmtNum(Math.round(getNeiLiDamageBonus() * 10) / 10);
   $('a-neili-dr').textContent = fmtNum(Math.round(getNeiLiDR() * 10) / 10);

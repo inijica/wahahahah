@@ -44,7 +44,7 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">伤害次数：<b>${st.hits}</b></div>
       <div class="skill-card-row">伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">【撼山势】：施展后叠加 1 层，上限 <b>${HANSHAN_MAX_LAYERS}</b> 层${lv >= 100 ? '；战斗中每秒自动叠加 1 层' : ''}</div>
-      <div class="skill-card-row">每层使震山拳附加 <b>${HANSHAN_CON_PER_LAYER}×体魄</b> 的基础伤害（计入攻防计算）${lv >= 100 ? `，百重翻倍为 <b>${fmtBondStat(HANSHAN_CON_PER_LAYER * 2)}×体魄</b>` : ''}</div>
+      <div class="skill-card-row">每次出手使震山拳每层附加 <b>${HANSHAN_CON_PER_LAYER}×体魄</b> 的固定增伤${lv >= 100 ? `，百重翻倍为 <b>${fmtBondStat(HANSHAN_CON_PER_LAYER * 2)}×体魄</b>` : ''}</div>
       <div class="skill-card-row">当前每层附加：<b>${fmtNum(Math.round(perLayer * 100) / 100)}</b>　满层附加：<b>${fmtNum(Math.round(perLayer * HANSHAN_MAX_LAYERS * 10) / 10)}</b></div>`;
     return { rows, unlockHtml: renderUnlockList(WANGBA_UNLOCKS, lv) };
   },

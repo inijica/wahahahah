@@ -315,7 +315,7 @@ function updateNeiLiDisplays() {
   if (drEl) drEl.textContent = fmtNum(Math.round(getNeiLiDR() * 10) / 10);
   const totalDrEl = $('a-dr');
   if (totalDrEl) {
-    totalDrEl.textContent = fmtNum(Math.round((getTotalCon() + getExtraDR() + getNeiLiDR()) * 10) / 10);
+    totalDrEl.textContent = fmtNum(Math.round(getExtraDR() * 10) / 10);
   }
   const shenningEl = $('a-shenning');
   if (shenningEl) shenningEl.textContent = fmtBondStat(getShenningPoints());

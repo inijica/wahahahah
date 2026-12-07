@@ -139,7 +139,7 @@ function addShutongFighter() {
   const def = NPC_DEFS.shutong;
   const st = getNpcStats('shutong');
   const levels = getNpcSkillLevels('shutong');
-  const maxHp = Math.round(80 + st.con * 20);
+  const maxHp = Math.round(80 + st.con * 25);
   battle.allies.push({
     uid: 'ally-shutong',
     id: 'shutong',
@@ -276,7 +276,7 @@ function makeWhiteRobeEnemy(index) {
   const s = DREAM_DOG_STATS;
   const M = 1.2 * 1.2;
   const con = 100;
-  const maxHp = Math.round(80 + con * 20);
+  const maxHp = Math.round(80 + con * 25);
   const suffix = ['壹', '贰', '叁', '肆', '伍', '陆', '柒'][index] || String(index + 1);
   return {
     name: `白衣怪人·${suffix}`,
@@ -390,7 +390,7 @@ function makeWhiteRobeZhaoHero(npcId) {
     : { accuracy: 0.30, evasion: 0.20, xushi: 20, mianmian: 20, shenning: 20 };
 
   hero.con = (Number(hero.con) || 0) * M;
-  hero.maxHp = Math.round(80 + hero.con * 20);
+  hero.maxHp = Math.round(80 + hero.con * 25);
   hero.hp = hero.maxHp;
   hero.speed = (Number(hero.speed) || 0) * M;
   hero.neiLi = (Number(hero.neiLi) || 0) * M;
