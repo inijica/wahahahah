@@ -281,12 +281,13 @@ function updateBattleUI() {
   (battle.allies || []).forEach(updateFighterCard);
   (battle.enemies || []).forEach(updateFighterCard);
 
+  const eventBlocking = typeof battleEventState === 'object' && battleEventState && battleEventState.active;
   const leaveBtn = $('battleLeaveBtn');
   if (leaveBtn) leaveBtn.style.display = (battle.over && !battle.storyBattleId) ? '' : 'none';
   const forfeitBtn = $('battleForfeitBtn');
-  if (forfeitBtn) forfeitBtn.style.display = (battle.over || battle.storyBattleId) ? 'none' : '';
+  if (forfeitBtn) forfeitBtn.style.display = (battle.over || eventBlocking) ? 'none' : '';
   const pauseBtn = $('battlePauseBtn');
-  if (pauseBtn) pauseBtn.style.display = battle.over ? 'none' : '';
+  if (pauseBtn) pauseBtn.style.display = (battle.over || eventBlocking) ? 'none' : '';
 
   if (battle.over) {
     const pf = playerFighter();

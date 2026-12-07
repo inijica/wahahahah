@@ -1998,7 +1998,7 @@ const BOND_CHARS = {
     neiLiBase: 3200,
     speed: 0.35,
     fist: 50,
-    blade: 150,
+    blade: 350,
     sword: 50,
     changbing: 50,
     qimen: 50,
@@ -2834,6 +2834,10 @@ function prepareStoryBattle() {
   battle.dreamId = '';
   battle.wuguanKind = '';
   battle.forfeited = false;
+  battle.pausedAt = 0;
+  if (typeof forfeitConfirmAt !== 'undefined') forfeitConfirmAt = 0;
+  const forfeitBtn = $('battleForfeitBtn');
+  if (forfeitBtn) forfeitBtn.textContent = '放 弃 战 斗';
   const pauseBtn = $('battlePauseBtn');
   if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
 }
@@ -3268,7 +3272,7 @@ function makeQingchengDiziEnemy() {
   return makeWestAlleyNpcEnemy({
     npcId: 'qingchengDizi',
     name: '青城弟子',
-    root: 63, comp: 63, luck: 63, con: 90, neiLi: 2250,
+    root: 63, comp: 63, luck: 63, con: 180, neiLi: 2250,
     fist: 135, blade: 135, sword: 135, changbing: 135, qimen: 135, hidden: 135,
     medicine: 180, poison: 90,
     speed: 0.45, accuracy: 0.945, evasion: 0.27,
@@ -3280,7 +3284,7 @@ function makeQingchengZhuanghanEnemy() {
   return makeWestAlleyNpcEnemy({
     npcId: 'qingchengZhuanghan',
     name: '青城壮汉',
-    root: 169, comp: 130, luck: 130, con: 650, neiLi: 9750,
+    root: 169, comp: 130, luck: 130, con: 1300, neiLi: 9750,
     fist: 325, blade: 325, sword: 325, changbing: 325, qimen: 325, hidden: 325,
     medicine: 715, poison: 260,
     speed: 1.3, accuracy: 1.625, evasion: 0.65,
@@ -3292,7 +3296,7 @@ function makeDaoMiaomiaoEnemy() {
   return makeWestAlleyNpcEnemy({
     npcId: 'daoMiaomiao',
     name: '道渺渺',
-    root: 700, comp: 900, luck: 900, con: 3500, neiLi: 90000,
+    root: 700, comp: 900, luck: 900, con: 7000, neiLi: 90000,
     fist: 1000, blade: 1000, sword: 1000, changbing: 1000, qimen: 1000, hidden: 1000,
     medicine: 3000, poison: 2500,
     speed: 10, accuracy: 2.0, evasion: 2.0,
@@ -3362,7 +3366,7 @@ function makeXieXiaojuEnemy() {
   const neiLi = 3200 + 500; // 饮涧功 10 重额外 +500 内力 -> 3700
   const hpRegen = 150; // 饮涧功 10 重每秒气血恢复 +150
 
-  const blade = 150 + shanjunLv * 20; // 150 + 400 = 550
+  const blade = 350 + shanjunLv * 20; // 350 + 400 = 750
   const fist = 50;
   const sword = 50;
   const changbing = 50;
@@ -3481,6 +3485,7 @@ function completeStoryBattleEnd(id, result) {
   battle.allies = [];
   battle.over = false;
   battle.forfeited = false;
+  battle.pausedAt = 0;
   battle.sparNpcId = '';
   battle.dreamId = '';
   battle.lastWeirdPoisonAt = 0;
@@ -3532,7 +3537,7 @@ function completeStoryBattleEnd(id, result) {
 function handleStoryBattleEnd(result) {
   const id = battle.storyBattleId;
   if (!id) return;
-  if ((id === 'peiWenxiu' && result === 'lose') || (id === 'xieXiaoju' && result === 'win')) {
+  if (!battle.forfeited && ((id === 'peiWenxiu' && result === 'lose') || (id === 'xieXiaoju' && result === 'win'))) {
     if (storyBattleEndTimer) return;
     addLog(id === 'xieXiaoju' ? '2 秒后将进入剧情……' : '2 秒后将自动返回剧情界面……', '');
     updateBattleUI();
@@ -3563,10 +3568,9 @@ const WUGUAN_ENEMY_SKILLS = [
 ];
 
 const WUGUAN_MASTER_TAUNTS = [
-  '武馆馆主捋了捋八字胡，慢悠悠端起茶盏：『就这点三脚猫架势也敢上门踢馆？回去再练两年木桩罢！』',
-  '武馆馆主拍了拍袖口灰尘，笑眯眯拱手道：『承让承让，我这招牌擦得锃亮，可不是借给你当镜子照的！』',
-  '武馆馆主单手负在身后，摇了摇头：『门框都没摸着就歇菜啦？传出去还以为我欺负路过买菜的呢！』',
-  '武馆馆主把折扇敲在掌心，乐呵呵道：『踢馆不成反被馆踢，这位少侠，出门右转多吃两碗饭再来！』'
+  '“哟呵，就这两下子还学人家踢馆，少看点小说吧。”',
+  '“哈欠——打得我都困了，去去去，再回去练练吧你。”',
+  '“就这？”'
 ];
 
 function defaultWuguanState() {
@@ -3780,8 +3784,8 @@ function startWuguanBattle(kind) {
   if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
 
   addLog(kind === 'master'
-    ? '【踢馆】武馆馆主放下茶盏，整了整衣衫：『年轻人在西巷打听也不打听，我这馆主可不是泥捏的！』'
-    : '【对练】武馆弟子抱拳行礼，横棍当胸：『请指教！』', '');
+    ? '【踢馆】武馆馆主把茶盏往石桌上一搁，叹了口气：“现在的小年轻真是，连西巷馆主都要欺负......”'
+    : '【对练】武馆弟子抱了抱拳，横棍当胸：“请指教！”', '');
 
   renderBattleStructure();
   updateBattleUI();
@@ -3851,7 +3855,7 @@ function handleWuguanBattleEnd(kind, outcome) {
       player.comp = (Number(player.comp) || 0) + 5;
       player.luck = (Number(player.luck) || 0) + 5;
 
-      const beatText = '你三下五除二把馆主按在兵器架旁一顿好揍——拳脚专挑肉厚的地方落，打得他跟拨浪鼓似的左摇右晃，头发散成鸡窝，布鞋都飞出去一只挂在了门楣上，最后抱头蹲在门槛边哼哼唧唧直喊停手。';
+      const beatText = '你把馆主按在茶桌底下对着他油光澄亮的脑门哐哐猛捶，发出DuangDuang的声音，打得他眼冒金星，尿都出来了。\n“错了错了，小祖宗，饶了我吧！”\n他一把鼻涕一把泪地抱住你的大腿，毫无骨气地求饶道。\n你最终决定得饶人处且饶人，放他一马。\n——主要是他现在的样子太恶心了.....';
       addLog(beatText, 'win');
       addLog('你揍了一顿馆主后感觉神清气爽！根骨+5、悟性+5、定力+5。', 'win');
       addIntel(`${beatText} 你揍了一顿馆主后感觉神清气爽，根骨+5、悟性+5、定力+5。`, 'good');
@@ -3901,16 +3905,13 @@ function grantWuguanLongjinSkill() {
 
 function handleWuguanMasterClick() {
   const wg = ensureWuguanState();
+  if (wg.longjinGifted) return;
   if (!wg.masterDefeated) {
     startWuguanBattle('master');
     return;
   }
   closeWuguanModal();
-  if (!wg.longjinGifted) {
-    showDialogNode('wuguanMasterMercy');
-  } else {
-    showDialogNode('wuguanMasterAlreadyBegged');
-  }
+  showDialogNode('wuguanMasterMercy');
 }
 
 function isWuguanStudyActive() {
@@ -4080,6 +4081,9 @@ function updateWuguanUI() {
     }
   }
 
+  const mBtn = $('wuguanMasterBtn');
+  if (mBtn) mBtn.style.display = wg.longjinGifted ? 'none' : '';
+
   const modal = $('wuguanModal');
   if (!modal || !modal.classList.contains('show')) return;
 
@@ -4122,10 +4126,8 @@ function updateWuguanUI() {
   if (mMeta) {
     if (!wg.masterDefeated) {
       mMeta.textContent = '挑战武馆馆主（实力为弟子的 250%）';
-    } else if (!wg.longjinGifted) {
-      mMeta.textContent = '馆主已被你揍服，再去看看他说些什么';
     } else {
-      mMeta.textContent = '已击败馆主并获赠《龙筋虎骨功》';
+      mMeta.textContent = '再次前往踢馆';
     }
   }
 }

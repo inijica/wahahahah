@@ -262,7 +262,7 @@ function finishBattleEventPlayback() {
   battleEventState.active = false;
   if (!battle.over) {
     const forfeitBtn = $('battleForfeitBtn');
-    if (forfeitBtn && !battle.storyBattleId) forfeitBtn.style.display = '';
+    if (forfeitBtn) forfeitBtn.style.display = '';
     const pauseBtn = $('battlePauseBtn');
     if (pauseBtn) pauseBtn.style.display = '';
   }
@@ -332,6 +332,10 @@ function startWhiteRobeStoryBattle() {
   if (typeof storyFlags !== 'undefined') storyFlags.whiteRobeRetryReady = true;
   if (typeof initBattleEvents === 'function') initBattleEvents('');
   initBattleStrategy();
+  const forfeitBtn = $('battleForfeitBtn');
+  if (forfeitBtn) forfeitBtn.textContent = '放 弃 战 斗';
+  const pauseBtn = $('battlePauseBtn');
+  if (pauseBtn) pauseBtn.textContent = '暂 停 战 斗';
   addLog('【剧情】白衣怪人围攻而上，裴文秀刚要有所动作，却是被天残缠上，两人斗得不可开交，无暇他顾。', '');
   addLog(`【夏扑萤】“${brotherSister()}，我来帮你！”`, '');
   renderBattleStructure();

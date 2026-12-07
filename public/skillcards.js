@@ -162,10 +162,12 @@ const SKILL_CARD_BUILDERS = {
   qiangshen: (s, lv) => {
     const qsMult = getPerLayerMult(getMartialSkillById('qiangshen'));
     const perLayerCon = fmtBondStat(2 * qsMult);
+    const conBonus = typeof getQiangshenConBonus === 'function' ? getQiangshenConBonus(lv) : 0;
     const rows = `
       <div class="skill-card-row">类型：<b>${s.type}</b></div>
       <div class="skill-card-intro">以铁匠锤锻之法熬炼筋骨，一锤一火皆入皮肉。炉火不熄，肉身不坏。</div>
-      <div class="skill-card-row">每一重提升：体魄+${perLayerCon}</div>`;
+      <div class="skill-card-row">每一重提升：体魄+${perLayerCon}</div>
+      <div class="skill-card-row">当前加成：体魄 <b>+${fmtBondStat(conBonus)}</b>${lv >= 100 ? '（一百重总体魄 ×1.2）' : ''}</div>`;
     return { rows, unlockHtml: renderUnlockList(QIANGSHEN_UNLOCKS, lv) };
   },
 

@@ -2653,6 +2653,7 @@ function winBattle() {
     handleSparWin(npcId);
   }
   battleRunning = false;
+  battle.pausedAt = 0;
   stopBattleEngine();
   if (typeof restorePreBattleAction === 'function') restorePreBattleAction();
   updateBattleUI();
@@ -2666,6 +2667,7 @@ function winBattle() {
 function loseBattle() {
   battle.over = true;
   battleRunning = false;
+  battle.pausedAt = 0;
   battle.dreamId = '';
   const wuguanKind = battle.wuguanKind;
   battle.wuguanKind = '';
@@ -2691,6 +2693,7 @@ function forfeitBattle() {
   battle.over = true;
   battle.forfeited = true;
   battleRunning = false;
+  battle.pausedAt = 0;
   battle.dreamId = '';
   const wuguanKind = battle.wuguanKind;
   battle.wuguanKind = '';
