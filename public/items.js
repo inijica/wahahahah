@@ -1,21 +1,21 @@
 /* 物品、鱼获与蔬果数据（从 game.js 拆出，需在 game.js 之前加载） */
 const FISH_EFFECTS = {
-  jiyu:      { stat: 'root',         baseValue: 0.04,   legacyPerWeight: 0.06,    label: '根骨' },
-  caoyu:     { stat: 'constitution', baseValue: 0.10075, legacyPerWeight: 0.014625, label: '体魄' },
-  baitiao:   { stat: 'neiLi',        baseValue: 0.08125, legacyPerWeight: 0.39,     label: '内力' },
-  chilinyu:  { stat: 'neiLi',        baseValue: 0.23,    legacyPerWeight: 0.503125, label: '内力' },
-  bailingyu: { stat: 'qinggongExp',  baseValue: 207,   label: '轻功经验' },
-  xishiban:  { stat: 'constitution', baseValue: 0.096, label: '体魄' },
-  hongwei:   { stat: 'neiLi',        baseValue: 0.24,  label: '内力' },
-  qingyu:    { stat: 'root',         baseValue: 0.024, label: '根骨' }
+  jiyu:      { stat: 'root',         baseValue: 0.04,     legacyPerWeight: 0.06,       label: '根骨' },
+  caoyu:     { stat: 'constitution', baseValue: 0.10075,  legacyPerWeight: 0.014625,   label: '体魄' },
+  baitiao:   { stat: 'neiLi',        baseValue: 0.105625, legacyPerWeight: 0.507,      label: '内力' },
+  chilinyu:  { stat: 'neiLi',        baseValue: 0.299,    legacyPerWeight: 0.6540625,  label: '内力' },
+  bailingyu: { stat: 'qinggongExp',  baseValue: 621,      label: '轻功经验' },
+  xishiban:  { stat: 'constitution', baseValue: 0.168,    label: '体魄' },
+  hongwei:   { stat: 'neiLi',        baseValue: 0.4836,   label: '内力' },
+  qingyu:    { stat: 'root',         baseValue: 0.048,    label: '根骨' }
 };
 
 const VEG_EFFECTS = {
-  fanqie:   { stat: 'constitution', baseValue: 0.5,  label: '体魄' },
-  baicai:   { stat: 'neiLi',        baseValue: 2,    label: '内力' },
-  shanyao:  { stat: 'root',         baseValue: 0.03, label: '根骨' },
-  luobo:    { stat: 'comp',         baseValue: 0.03, label: '悟性' },
-  huanggua: { stat: 'luck',         baseValue: 0.03, label: '定力' }
+  fanqie:   { stat: 'constitution', baseValue: 0.5,    label: '体魄' },
+  baicai:   { stat: 'neiLi',        baseValue: 2.6,    label: '内力' },
+  shanyao:  { stat: 'root',         baseValue: 0.0375, label: '根骨' },
+  luobo:    { stat: 'comp',         baseValue: 0.0375, label: '悟性' },
+  huanggua: { stat: 'luck',         baseValue: 0.0375, label: '定力' }
 };
 
 const PAINTING_STYLES = {
@@ -429,7 +429,7 @@ const COOK_RECIPES = {
   shucaiDunyu: {
     id: 'shucaiDunyu',
     name: '蔬菜炖鱼',
-    desc: '鲜鱼与时蔬同锅细煨，二者滋味相融。额外获得 75% 庖丁经验。',
+    desc: '鲜鱼与时蔬同锅细煨，二者滋味相融。额外获得 150% 庖丁经验。',
     reqDesc: '需求：鱼类 ×1，蔬菜 ×1',
     stoveBonus: 10,
     duration: 3000

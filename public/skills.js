@@ -116,10 +116,10 @@ function getTotalQimen() {
 /* ========== 九思剑法 ========== */
 const JIUSI_UNLOCKS = [
   { level: 5,   desc: '悟性+1，剑法+10' },
-  { level: 10,  desc: '剑法+20，内力+5，伤害倍率提升至 0.07 倍' },
-  { level: 20,  desc: '悟性+2，神宁气静+3，伤害倍率提升至 0.1 倍；【思退】满九层时，闪避后用九思剑法反击' },
-  { level: 50,  desc: '悟性+5，剑法+50，内力+200，伤害倍率提升至 0.13 倍，伤害次数提升至 6 次' },
-  { level: 100, desc: '悟性+20，神宁气静+10，剑法+1000，内力+2500；进入战斗时立刻使用七次九思剑法（仅装备时生效）' }
+  { level: 10,  desc: '剑法+20，内力+15，伤害倍率提升至 0.07 倍' },
+  { level: 20,  desc: '悟性+3，神宁气静+5，伤害倍率提升至 0.1 倍；【思退】满九层时，闪避后用九思剑法反击' },
+  { level: 50,  desc: '悟性+7，剑法+120，内力+300，伤害倍率提升至 0.13 倍，伤害次数提升至 6 次' },
+  { level: 100, desc: '悟性+20，神宁气静+15，剑法+1000，内力+2500；【思进】效果翻倍' }
 ];
 
 function getJiusiLevel() {
@@ -141,7 +141,7 @@ function getJiusiSwordBonus(level = getJiusiLevel()) {
   let bonus = level * 3 * getPerLayerMult(getMartialSkillById('jiusi'));
   if (level >= 5) bonus += 10;
   if (level >= 10) bonus += 20;
-  if (level >= 50) bonus += 50;
+  if (level >= 50) bonus += 120;
   if (level >= 100) bonus += 1000;
   return bonus;
 }
@@ -150,8 +150,8 @@ function getJiusiSwordBonus(level = getJiusiLevel()) {
 function getJiusiCompBonus(level = getJiusiLevel()) {
   let bonus = 0;
   if (level >= 5) bonus += 1;
-  if (level >= 20) bonus += 2;
-  if (level >= 50) bonus += 5;
+  if (level >= 20) bonus += 3;
+  if (level >= 50) bonus += 7;
   if (level >= 100) bonus += 20;
   return bonus;
 }
@@ -159,16 +159,16 @@ function getJiusiCompBonus(level = getJiusiLevel()) {
 /* 九思剑法·内力节点：固定值，不再乘见微知著倍率 */
 function getJiusiNeiLiBonus(level = getJiusiLevel()) {
   let bonus = 0;
-  if (level >= 10) bonus += 5;
-  if (level >= 50) bonus += 200;
+  if (level >= 10) bonus += 15;
+  if (level >= 50) bonus += 300;
   if (level >= 100) bonus += 2500;
   return bonus;
 }
 
 function getJiusiShenningBonus(level = getJiusiLevel()) {
   let bonus = 0;
-  if (level >= 20) bonus += 3;
-  if (level >= 100) bonus += 10;
+  if (level >= 20) bonus += 5;
+  if (level >= 100) bonus += 15;
   return bonus;
 }
 
@@ -177,7 +177,7 @@ function getTotalSword() {
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('sword') : 0);
 }
 
-/* 九思剑法伤害：剑法属性，【思进】在【思退】满 9 层后触发，九思剑法伤害 +45%，反击伤害 +100% */
+/* 九思剑法伤害：剑法属性，【思进】在【思退】满 9 层后触发，九思剑法伤害 +45%、反击伤害 +100%（百重翻倍为 +90%、+200%） */
 function calcSwordDamage(multiplier, effectMultiplier, enemy, opts) {
   const defMartial = getEnemyMaxMartial(enemy);
   const martialPart = (getTotalSword() - defMartial / 2) * 2.5;
@@ -185,7 +185,8 @@ function calcSwordDamage(multiplier, effectMultiplier, enemy, opts) {
   const maxLayers = typeof JIUSI_SITUI_MAX === 'number' ? JIUSI_SITUI_MAX : 9;
   const siTuiFull = (Number(pf && pf.siTuiLayers) || 0) >= maxLayers;
   const isCounter = !!(opts && opts.isCounter);
-  const siJin = siTuiFull ? (isCounter ? 2 : 1.45) : 1;
+  const doubleSiJin = getJiusiLevel() >= 100;
+  const siJin = siTuiFull ? (isCounter ? (doubleSiJin ? 3 : 2) : (doubleSiJin ? 1.9 : 1.45)) : 1;
   return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * siJin;
 }
 
@@ -490,16 +491,17 @@ function getPaodingDaoDamageMult(level = getPaodingDaoLevel()) {
   return 1 + getPaodingLevel() / 100;
 }
 
-/* 【游刃】每层每段固定伤害：庖丁等级/5（最小 2），一百重翻倍 */
+/* 【游刃】每层每段固定伤害：庖丁等级/10，一百重翻倍 */
 function getPaodingDaoYourenPerLayer(level = getPaodingDaoLevel()) {
-  let v = Math.max(2, getPaodingLevel() / 5);
+  let v = getPaodingLevel() / 10;
   if (level >= 100) v *= 2;
   return v;
 }
 
-/* 庖丁刀法伤害：刀法属性，忽视敌人防御（体魄减伤），【庖丁】按庖丁等级% 提升 */
+/* 庖丁刀法伤害：刀法属性，【游刃】无视敌人 50% 防御，【庖丁】按庖丁等级% 提升 */
 function calcBladeDamage(multiplier, effectMultiplier, enemy, level = getPaodingDaoLevel()) {
-  const martialPart = getTotalBlade() * 2.5;
+  const defMartial = getEnemyMaxMartial(enemy);
+  const martialPart = (getTotalBlade() - (defMartial * 0.5) / 2) * 2.5;
   const mult = getPaodingDaoDamageMult(level);
   return (20 + getTotalCon() + martialPart) * multiplier * effectMultiplier * 2 * mult;
 }
@@ -508,9 +510,9 @@ function calcBladeDamage(multiplier, effectMultiplier, enemy, level = getPaoding
 const FEISHIPO_UNLOCKS = [
   { level: 5,   desc: '伤害倍率提升至 0.06 倍' },
   { level: 10,  desc: '伤害倍率提升至 0.08 倍，伤害次数提升至 7 次，额外提升 5 体魄' },
-  { level: 20,  desc: '伤害倍率提升至 0.1 倍，额外提升 30 暗器、5 虚实莫测' },
-  { level: 50,  desc: '伤害次数提升至 12 次，伤害倍率提升至 0.13 倍，额外提升 100 体魄、10 根骨、5 虚实莫测；【打穴】消退速度降低 20%' },
-  { level: 100, desc: '暗器+1500，虚实莫测+15；【打穴】消退速度降低提升至 70%' }
+  { level: 20,  desc: '伤害倍率提升至 0.1 倍，额外提升 30 暗器、5 虚实莫测；【打穴】降低内力效果翻倍' },
+  { level: 50,  desc: '伤害次数提升至 12 次，伤害倍率提升至 0.13 倍，额外提升 100 体魄、10 根骨、10 虚实莫测；【打穴】消退效率降低 70%' },
+  { level: 100, desc: '暗器+1500，虚实莫测+15；【打穴】消退效率降低提升至 95%' }
 ];
 
 function getFeishipoLevel() {
@@ -553,16 +555,22 @@ function getFeishipoRootBonus(level = getFeishipoLevel()) {
 function getFeishipoXushiBonus(level = getFeishipoLevel()) {
   let bonus = 0;
   if (level >= 20) bonus += 5;
-  if (level >= 50) bonus += 5;
+  if (level >= 50) bonus += 10;
   if (level >= 100) bonus += 15;
   return bonus;
 }
 
-/* 【打穴】消退速度降低比例 */
+/* 【打穴】消退效率降低比例（每 2 秒消退层数的减免） */
 function getFeishipoDaxueSlowdown(level = getFeishipoLevel()) {
-  if (level >= 100) return 0.7;
-  if (level >= 50) return 0.2;
+  if (level >= 100) return 0.95;
+  if (level >= 50) return 0.7;
   return 0;
+}
+
+/* 【打穴】每层降低内力：基础 1 点，飞石破 20 重起翻倍 */
+function getFeishipoDaxueNeiliDown(level = getFeishipoLevel()) {
+  const base = typeof DAXUE_NEILI_DOWN === 'number' ? DAXUE_NEILI_DOWN : 1;
+  return level >= 20 ? base * 2 : base;
 }
 
 /* 20 羁绊解锁：玩家暗器 += 夏扑萤自身暗器 / 10
@@ -833,11 +841,30 @@ function rollDodge(accuracy, evasion) {
   return Math.random() >= hitChance;
 }
 
+/* 五项判定通用触发几率：clamp(80 × (我方 / 敌方) − 55, 0, 100)% */
+function calcFiveSkillRate(own, opp) {
+  const a = Math.max(0, Number(own) || 0);
+  const b = Math.max(0, Number(opp) || 0);
+  if (a <= 0) return 0;
+  if (b <= 0) return 1;
+  const pct = 80 * (a / b) - 55;
+  return Math.min(1, Math.max(0, pct / 100));
+}
+
+/* 五项判定通用效果倍率：baseVal × [1 + 0.5 × (我方 / 敌方 − 1)] */
+function calcFiveSkillEffect(baseVal, own, opp) {
+  const a = Math.max(0, Number(own) || 0);
+  const b = Math.max(0, Number(opp) || 0);
+  const ratio = b > 0 ? (a / b) : (a > 0 ? 2 : 1);
+  return baseVal * Math.max(0, 1 + 0.5 * (ratio - 1));
+}
+
 function getMianmianPoints() {
   const yuxuMianmian = typeof getYuxuMianmianBonus === 'function' ? getYuxuMianmianBonus() : 0;
   const yinjianMianmian = typeof getYinjianMianmianBonus === 'function' ? getYinjianMianmianBonus() : 0;
   const feijiangMianmian = typeof getFeijiangMianmianBonus === 'function' ? getFeijiangMianmianBonus() : 0;
-  return Math.max(0, getTotalRoot() * 0.5 + getPaodingDaoMianmianBonus() + yuxuMianmian + getShanjunMianmianBonus() + getXiaozuiMianmianBonus() + yinjianMianmian + feijiangMianmian);
+  const qyBonus = getQingyuanLevel() >= 10 ? 5 : 0;
+  return Math.max(0, getTotalRoot() * 0.5 + qyBonus + getPaodingDaoMianmianBonus() + yuxuMianmian + getShanjunMianmianBonus() + getXiaozuiMianmianBonus() + yinjianMianmian + feijiangMianmian);
 }
 
 function getEnemyMaxMartialAll(enemy) {
@@ -884,35 +911,28 @@ function getEnemySkillValue(kind, e) {
   return mian;
 }
 
-function getMianmianOverflow(enemyValue = 0, myPoints = getMianmianPoints()) {
-  return Math.max(0, (Number(myPoints) || 0) - (Number(enemyValue) || 0) / 2);
-}
-
 function getMianmianRate(enemyValue = 0, myPoints = getMianmianPoints()) {
-  let rate = getMianmianOverflow(enemyValue, myPoints) * 0.01;
-  if (getQingyuanLevel() >= 10) rate += 0.05;
-  return Math.max(0, rate);
+  return calcFiveSkillRate(myPoints, enemyValue);
 }
 
 function getMianmianDamageScale(enemyValue = 0, myPoints = getMianmianPoints()) {
-  return (25 + getMianmianOverflow(enemyValue, myPoints) / 4) / 100;
+  return calcFiveSkillEffect(0.25, myPoints, enemyValue);
 }
 
 function rollMianmianCount(rate) {
-  const r = Math.max(0, Number(rate) || 0);
+  const r = Math.min(1, Math.max(0, Number(rate) || 0));
   if (r <= 0) return 0;
-  if (r < 1) return Math.random() < r ? 1 : 0;
-  const extra = r - 1;
-  let count = 1 + Math.floor(extra);
-  if (Math.random() < (extra - Math.floor(extra))) count += 1;
-  return count;
+  return Math.random() < r ? 1 : 0;
 }
 
 function getXushiPoints() {
   return Math.max(0, getTotalComp() * 0.5 + getFeishipoXushiBonus() + getPaodingDaoXushiBonus() + getLingxuXushiBonus() + getShanjunXushiBonus() + getXiaozuiXushiBonus());
 }
-function getXushiRate(enemyValue = 0) {
-  return Math.max(0, getXushiPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
+function getXushiRate(enemyValue = 0, myPoints = getXushiPoints()) {
+  return calcFiveSkillRate(myPoints, enemyValue);
+}
+function getXushiAccBonus(enemyValue = 0, myPoints = getXushiPoints()) {
+  return calcFiveSkillEffect(0.50, myPoints, enemyValue);
 }
 
 function getShenningPoints() {
@@ -920,14 +940,11 @@ function getShenningPoints() {
   const danshengShenning = typeof getDanshengShenningBonus === 'function' ? getDanshengShenningBonus() : 0;
   return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning + danshengShenning);
 }
-function getShenningOverflow(enemyValue = 0, myPoints = getShenningPoints()) {
-  return Math.max(0, (Number(myPoints) || 0) - (Number(enemyValue) || 0) / 2);
-}
 function getShenningRate(enemyValue = 0, myPoints = getShenningPoints()) {
-  return getShenningOverflow(enemyValue, myPoints) * 0.01;
+  return calcFiveSkillRate(myPoints, enemyValue);
 }
 function getShenningEvaBonus(enemyValue = 0, myPoints = getShenningPoints()) {
-  return (30 + getShenningOverflow(enemyValue, myPoints) / 2) / 100;
+  return calcFiveSkillEffect(0.30, myPoints, enemyValue);
 }
 
 function getYijiPoints() {
@@ -937,11 +954,11 @@ function getYijiPoints() {
   const bonusYiji = Number(player.bonusYiji) || 0;
   return Math.max(0, getPlayerMartialMax() / 10 + getTaiyiYijiBonus() + getShanjunYijiBonus() + getXiaozuiYijiBonus() + getFangtianYijiBonus() + getHulaoYijiBonus() + yinjianYiji + feijiangYiji + xieYiji + bonusYiji);
 }
-function getYijiRate(enemyValue = 0) {
-  return Math.max(0, getYijiPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
+function getYijiRate(enemyValue = 0, myPoints = getYijiPoints()) {
+  return calcFiveSkillRate(myPoints, enemyValue);
 }
-function getYijiBonusMult(points = getYijiPoints()) {
-  return 1 + (50 + Math.max(0, Number(points) || 0) / 5) / 100;
+function getYijiBonusMult(points = getYijiPoints(), enemyValue = 0) {
+  return 1 + calcFiveSkillEffect(0.50, points, enemyValue);
 }
 
 function getXiejinPoints() {
@@ -949,8 +966,8 @@ function getXiejinPoints() {
   const feijiangXiejin = typeof getFeijiangXiejinBonus === 'function' ? getFeijiangXiejinBonus() : 0;
   return Math.max(0, getTotalNeiLi() / 100 + yuxuXiejin + feijiangXiejin);
 }
-function getXiejinRate(enemyValue = 0) {
-  return Math.max(0, getXiejinPoints() - (Number(enemyValue) || 0) / 2) * 0.01;
+function getXiejinRate(enemyValue = 0, myPoints = getXiejinPoints()) {
+  return calcFiveSkillRate(myPoints, enemyValue);
 }
 function getXiejinReduce(neiLi = getTotalNeiLi(), xiejinPoints = getXiejinPoints()) {
   return Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 50);

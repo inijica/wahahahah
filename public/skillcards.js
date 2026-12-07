@@ -61,9 +61,8 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">当前剑法：<b>${fmtBondStat(getTotalSword())}</b></div>
       <div class="skill-card-row">【思退】：每次使用后叠 1 层，上限 <b>${JIUSI_SITUI_MAX}</b> 层，每层闪避 <b>+${Math.round(JIUSI_SITUI_EVA * 100)}%</b></div>
-      <div class="skill-card-row">【思进】：【思退】满 <b>${JIUSI_SITUI_MAX}</b> 层后触发，九思剑法伤害 <b>+45%</b>，反击伤害 <b>+100%</b></div>
-      ${lv >= 20 ? `<div class="skill-card-row">【思退·反击】：满 ${JIUSI_SITUI_MAX} 层时，闪避后以九思剑法反击</div>` : ''}
-      ${lv >= 100 ? `<div class="skill-card-row">【先手】：进入战斗时立刻使用七次九思剑法</div>` : ''}`;
+      <div class="skill-card-row">【思进】：【思退】满 <b>${JIUSI_SITUI_MAX}</b> 层后触发，九思剑法伤害 <b>+${lv >= 100 ? 90 : 45}%</b>，反击伤害 <b>+${lv >= 100 ? 200 : 100}%</b>${lv >= 100 ? '（百重翻倍）' : ''}</div>
+      ${lv >= 20 ? `<div class="skill-card-row">【思退·反击】：满 ${JIUSI_SITUI_MAX} 层时，闪避后以九思剑法反击</div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(JIUSI_UNLOCKS, lv) };
   },
 
@@ -80,8 +79,8 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">伤害次数：<b>${st.hits}</b></div>
       <div class="skill-card-row">伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">当前刀法：<b>${fmtBondStat(getTotalBlade())}</b></div>
-      <div class="skill-card-row">【庖丁】：伤害提升 <b>${pd}%</b>，修炼效率提升 <b>${pd * 3}%</b></div>
-      <div class="skill-card-row">【游刃】：伤害忽视敌人体魄防御；每次命中叠 1 层，每层每段伤害 <b>+${fmtNum(Math.round(youren * 100) / 100)}</b>${lv >= 100 ? '（百重翻倍）' : ''}</div>
+      <div class="skill-card-row">【庖丁】：伤害提升 <b>${pd}%</b>，修炼效率提升 <b>${pd}%</b></div>
+      <div class="skill-card-row">【游刃】：伤害无视敌人 <b>50%</b> 体魄防御；每次命中叠 1 层，每层每段伤害 <b>+${fmtNum(Math.round(youren * 100) / 100)}</b>${lv >= 100 ? '（百重翻倍）' : ''}</div>
       ${getPaodingDaoAccuracyBonus(lv) > 0 ? `<div class="skill-card-row">命中率加成：<b>+${Math.round(getPaodingDaoAccuracyBonus(lv) * 100)}%</b></div>` : ''}`;
     return { rows, unlockHtml: renderUnlockList(PAODINGDAO_UNLOCKS, lv) };
   },
@@ -154,8 +153,8 @@ const SKILL_CARD_BUILDERS = {
       <div class="skill-card-row">伤害次数：<b>${st.hits}</b></div>
       <div class="skill-card-row">伤害倍率：<b>${st.multiplier}</b></div>
       <div class="skill-card-row">【打穴】：每段命中给敌人叠加 1 层，无上限</div>
-      <div class="skill-card-row">每层使目标内力 <b>-${DAXUE_NEILI_DOWN}</b>（最低降至 0）</div>
-      <div class="skill-card-row">打穴随时间消退：每秒消退 <b>(1 + 当前内力/100)</b> 层${getFeishipoDaxueSlowdown(lv) > 0 ? `，速度降低 <b>${Math.round(getFeishipoDaxueSlowdown(lv) * 100)}%</b>` : ''}</div>
+      <div class="skill-card-row">每层使目标内力 <b>-${typeof getFeishipoDaxueNeiliDown === 'function' ? getFeishipoDaxueNeiliDown(lv) : DAXUE_NEILI_DOWN}</b>（最低降至 0）${lv >= 20 ? '（二十重翻倍）' : ''}</div>
+      <div class="skill-card-row">打穴随时间消退：每 2 秒消退 <b>(1 + 当前内力/100)</b> 层${getFeishipoDaxueSlowdown(lv) > 0 ? `，消退效率降低 <b>${Math.round(getFeishipoDaxueSlowdown(lv) * 100)}%</b>` : ''}</div>
       <div class="skill-card-row">按当前段数，一次施展最多叠加 <b>${st.hits}</b> 层</div>`;
     return { rows, unlockHtml: renderUnlockList(FEISHIPO_UNLOCKS, lv) };
   },
@@ -404,7 +403,7 @@ function buildJinzhenTechniqueCard() {
     <div class="skill-card-name">金针渡穴</div>
     <div class="skill-card-intro">赵大夫倾囊相授的毕生针法。取金针疏通经络，可在危急时为自己或同伴续上一口气。</div>
     <div class="skill-card-row">类型：<b>特技</b></div>
-    <div class="skill-card-row">效果：为自己或同伴恢复医术×5 点气血，随后停止行动 3 秒</div>
+    <div class="skill-card-row">效果：为自己或同伴恢复医术×5 点气血</div>
     <div class="skill-card-row">限制：<b>每场战斗最多使用一次</b></div>
   </div>`;
 }

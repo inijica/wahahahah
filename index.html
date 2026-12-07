@@ -313,7 +313,7 @@
           <div class="stat-line"><span class="name tooltip" data-tip="每点提升3%招式、轻功及部分技艺修炼速度，0.5点虚实莫测">悟性</span><b id="a-comp">5</b></div>
           <div class="stat-line"><span class="name tooltip" data-tip="每点提升2.5%内力获取速度及部分技艺修炼速度，0.5点神宁气静">定力</span><b id="a-luck">5</b></div>
           <div class="stat-line"><span class="name tooltip" data-tip="提升生命上限、伤害减免与攻击伤害">体魄</span><b id="a-con">3</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点内力提供 0.5 点最终增伤与减伤，随时间自然增长">内力</span><b id="a-neili">0.000</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="每点内力提供 0.5 点最终增伤与减伤，随时间自然增长；战斗中伤害在计算防御前额外乘以内力比值乘区（按(攻方内力+100)/(守方内力+100)，超出或低于100%的部分折半）">内力</span><b id="a-neili">0.000</b></div>
 
           <div class="attr-subtitle">战 力</div>
           <div class="stat-line"><span class="name">气血上限</span><b id="a-hp">0</b></div>
@@ -324,11 +324,11 @@
           <div class="stat-line"><span class="name">内力减伤</span><b id="a-neili-dr">0</b></div>
           <div class="stat-line"><span class="name tooltip" data-tip="攻击命中判定：根据攻方命中值 H 与守方闪避值 E 计算修正比值 r' = (H+100)/(E+100)，r'≤0.5 必闪，r'≥2 必中，其间按 ((r'-0.5)/1.5)^0.8 计算命中率">命中率</span><b id="a-hit">90%</b></div>
           <div class="stat-line"><span class="name tooltip" data-tip="敌方攻击时进行闪避判定：根据敌方命中值 H 与我方闪避值 E 计算修正比值 r' = (H+100)/(E+100)，E≥2H+100 时必定闪避">闪避率</span><b id="a-evade">10%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 =（我方延绵不绝 - 敌方延绵不绝/2）%：触发后额外进行一次相同的行动，这次行动的伤害为原本伤害的（25 + 对抗后溢出的延绵不绝/4）%">延绵不绝</span><b id="a-combo">0%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 =（我方虚实莫测 - 敌方悟性×0.5/2）%：触发后本次攻击命中率提升50%，超过必中线的溢出命中转化为增伤">虚实莫测</span><b id="a-crit">0%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 =（我方神宁气静 - 敌方神宁气静/2）%：触发后闪避率提升（30 + 对抗后溢出的神宁气静/2）%，额外进行一次闪避判定（取成功的一次，两次皆失败则判定为命中）">神宁气静</span><b id="a-shenning">0%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【最高武学数值/10】，触发几率 =（我方一击制敌 - 敌方一击制敌/2）%：触发后本次攻击伤害提升（50 + 一击制敌/5）%">一击制敌</span><b id="a-yiji">0%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【内力/100】，触发几率 =（我方卸劲归元 - 敌方卸劲归元/2）%：触发后减免【内力 ×（1 + 卸劲归元/50）】点伤害">卸劲归元</span><b id="a-xiejin">0%</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方延绵不绝/敌方延绵不绝 − 55, 0, 100)%：触发后额外进行一次相同的行动，二次伤害为 25% × [1 + 0.5 × (我方/敌方 − 1)]">延绵不绝</span><b id="a-combo">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方虚实莫测/敌方虚实莫测 − 55, 0, 100)%：触发后本次攻击命中率提升 50% × [1 + 0.5 × (我方/敌方 − 1)]，超过必中线的溢出命中转化为增伤">虚实莫测</span><b id="a-crit">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方神宁气静/敌方神宁气静 − 55, 0, 100)%：触发后闪避率提升 30% × [1 + 0.5 × (我方/敌方 − 1)]，额外进行一次闪避判定">神宁气静</span><b id="a-shenning">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【最高武学数值/10】，触发几率 = clamp(80 × 我方一击制敌/敌方一击制敌 − 55, 0, 100)%：触发后本次攻击伤害提升 50% × [1 + 0.5 × (我方/敌方 − 1)]">一击制敌</span><b id="a-yiji">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【内力/100】，触发几率 = clamp(80 × 我方卸劲归元/敌方卸劲归元 − 55, 0, 100)%：触发后减免【内力 ×（1 + 卸劲归元/50）】点伤害">卸劲归元</span><b id="a-xiejin">0</b></div>
           <div class="stat-line"><span class="name">行动速度</span><b id="a-speed">0.15</b></div>
           <div class="stat-line"><span class="name">夏扑萤羁绊</span><b id="a-bond">0</b></div>
 

@@ -11,8 +11,8 @@ function getTanafaLevel() {
   return s ? s.level : 0;
 }
 
-/* 淬火呼吸法内力增速：只计算每重内力增速（0.002/分钟/重），二十重起 ×2 */
-const TANAFA_RATE_PER_LEVEL = 0.002;
+/* 淬火呼吸法内力增速：只计算每重内力增速（0.003/分钟/重），二十重起 ×2 */
+const TANAFA_RATE_PER_LEVEL = 0.003;
 const TANAFA_RATE_DOUBLE_LEVEL = 20;
 
 function calcNeiLiRate(level, luck) {
@@ -37,12 +37,12 @@ function getTanafaRatePerMin() {
 /* ================= 医术 / 活脉养络法 ================= */
 
 const HUOMAI_ID = 'huomai';
-const HUOMAI_RATE_PER_LEVEL = 0.005;
+const HUOMAI_RATE_PER_LEVEL = 0.0075;
 const HUOMAI_UNLOCKS = [
   { level: 5,   desc: '战斗开始及每 5 秒获得一层【活脉】，每层提供医术/50 的每秒生命恢复' },
-  { level: 20,  desc: '【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供医术/30 的每秒生命恢复' },
-  { level: 50,  desc: '每层【活脉】额外提升医术/100000 的行动速度' },
-  { level: 100, desc: '【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供医术/10 的每秒生命恢复' }
+  { level: 20,  desc: '额外 +100 医术；【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供医术/30 的每秒生命恢复' },
+  { level: 50,  desc: '额外 +500 医术；每层【活脉】额外提升医术/100000 的行动速度' },
+  { level: 100, desc: '额外 +1000 医术；【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供医术/10 的每秒生命恢复' }
 ];
 
 function getHuomaiSkill() {
@@ -53,7 +53,11 @@ function getHuomaiLevel() {
   return s ? Math.max(0, Number(s.level) || 0) : 0;
 }
 function getHuomaiMedicineBonus(level = getHuomaiLevel()) {
-  return Math.max(0, level) * 5 * getPerLayerMult(getMartialSkillById('huomai'));
+  let bonus = Math.max(0, level) * 5 * getPerLayerMult(getMartialSkillById('huomai'));
+  if (level >= 20) bonus += 100;
+  if (level >= 50) bonus += 500;
+  if (level >= 100) bonus += 1000;
+  return bonus;
 }
 function getHuomaiRootBonus(level = getHuomaiLevel()) {
   return Math.floor(Math.max(0, level) / 5) * getPerLayerMult(getMartialSkillById('huomai'));
@@ -314,9 +318,9 @@ function updateNeiLiDisplays() {
     totalDrEl.textContent = fmtNum(Math.round((getTotalCon() + getExtraDR() + getNeiLiDR()) * 10) / 10);
   }
   const shenningEl = $('a-shenning');
-  if (shenningEl) shenningEl.textContent = formatPercent(getShenningRate());
+  if (shenningEl) shenningEl.textContent = fmtBondStat(getShenningPoints());
   const xiejinEl = $('a-xiejin');
-  if (xiejinEl && typeof getXiejinRate === 'function') xiejinEl.textContent = formatPercent(getXiejinRate());
+  if (xiejinEl && typeof getXiejinPoints === 'function') xiejinEl.textContent = fmtBondStat(getXiejinPoints());
 }
 
 setInterval(() => {

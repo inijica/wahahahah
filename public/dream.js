@@ -175,7 +175,7 @@ function makeGiantWhiteRobeEnemy() {
     atk: 0,
     speed: 0.6 * 1.5,
     con,
-    neiLi: 200 * 1.5,
+    neiLi: (200 * 1.5 + 100) * 2,
     root: s.root * M,
     comp: s.comp * M,
     luck: s.luck * M,
@@ -188,6 +188,8 @@ function makeGiantWhiteRobeEnemy() {
     medicine: s.medicine * M,
     accuracy: s.accuracy * 1.2 * 1.5 * 1.5,
     evasion: s.evasion * 1.2 * 1.5 * 1.5,
+    flatDR: 300,
+    bonusDR: 300,
     attack: bAtk,
     skills: ['白衣鬼爪'],
     memory: {},
@@ -224,7 +226,7 @@ function makeLubuEnemy(clears = 0) {
   const comp = 90 * attrMult;
   const luck = 40 * attrMult;
   let con = 500 * attrMult;
-  let neiLi = 1200 * attrMult;
+  let neiLi = 2200 * attrMult;
   let changbing = 450 * attrMult;
   const otherMartial = 150 * attrMult;
   const fist = otherMartial;
@@ -256,8 +258,8 @@ function makeLubuEnemy(clears = 0) {
   const hpRegen = (hulaoLv >= 10 ? 40 : 0) + (hulaoLv >= 35 ? 100 : 0);
   const hulaoYiji = hulaoLv >= 35 ? 20 : 0;
 
-  /* 特质【无双】：固定减伤 200，每次挑战成功 ×1.5（叠乘） */
-  const wushuangDR = Math.round(200 * Math.pow(1.5, c) * 100) / 100;
+  /* 特质【无双】：固定减伤 500，每次挑战成功 ×1.5（叠乘） */
+  const wushuangDR = Math.round(500 * Math.pow(1.5, c) * 100) / 100;
   const flatDR = Math.round((wushuangDR + hulaoDR + feijiangDR) * 100) / 100;
 
   /* 无轻功；基础行动速度 4.5（随挑战成功 ×1.35 叠乘），特质【赤兔】提供 +25% 行动速度与行动后 20% 读条起点 */
@@ -447,9 +449,9 @@ const DREAM_CHALLENGES = [
     ],
     mechanics(clears) {
       const c = Math.max(0, Math.floor(Number(clears) || 0));
-      const wushuang = formatDreamScaledVal(200 * Math.pow(1.5, c));
+      const wushuang = formatDreamScaledVal(500 * Math.pow(1.5, c));
       return [
-        `特质【无双】：固定伤害减免 ${wushuang} 点（初始 200 点，每次挑战成功 ×1.5 叠乘）。`,
+        `特质【无双】：固定伤害减免 ${wushuang} 点（初始 500 点，每次挑战成功 ×1.5 叠乘）。`,
         '特质【赤兔】：行动速度提升 25%，每次行动后行动条从 20% 起跑。',
         '【鬼神降世】：首次气血归零时满血复活，失去【赤兔】，觉醒特质【鬼神】（伤害吸血 35%、受击 50% 概率发动 0.5 倍率 1 段普攻反击、一击制敌 +100）。',
         '长兵《方天画戟法》：触发一击制敌时叠 1 层【戟势】（每层使戟法伤害 +8%、一击制敌 +5；10重起每层额外 +3% 命中）。20重触发一击制敌时追加一段 0.4 倍率【画戟穿阵】；35重满 6 层【戟势】无视目标 30% 减伤；50重上限升至 9 层，持有【虎牢金身】触发一击制敌时必定命中且伤害再 +25%。',
@@ -464,9 +466,9 @@ const DREAM_CHALLENGES = [
       '达成第 1 / 3 / 5 次挑战成功时，还可分别习得《方天画戟法》《飞将吐纳诀》《虎牢铁壁功》。'
     ],
     specialRewards: [
-      { name: '一击制敌', base: 5, apply(amt) { player.bonusYiji = Math.round(((Number(player.bonusYiji) || 0) + amt) * 100) / 100; } },
-      { name: '体魄', base: 75, apply(amt) { player.constitution = Math.round(((Number(player.constitution) || 0) + amt) * 100) / 100; } },
-      { name: '伤害减免', base: 200, apply(amt) { player.bonusDR = Math.round(((Number(player.bonusDR) || 0) + amt) * 100) / 100; } }
+      { name: '一击制敌', base: 10, apply(amt) { player.bonusYiji = Math.round(((Number(player.bonusYiji) || 0) + amt) * 100) / 100; } },
+      { name: '体魄', base: 150, apply(amt) { player.constitution = Math.round(((Number(player.constitution) || 0) + amt) * 100) / 100; } },
+      { name: '伤害减免', base: 500, apply(amt) { player.bonusDR = Math.round(((Number(player.bonusDR) || 0) + amt) * 100) / 100; } }
     ],
     specialMilestones: [
       { clearCount: 1, id: 'fangtian', name: '方天画戟法', type: '长兵' },
@@ -726,6 +728,7 @@ function startDreamBattle(challengeId) {
   const dreamNow = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   battle.lastPozhanAt = dreamNow;
   battle.jiumaiNextAt = dreamNow + JIUMAI_DECAY_MS;
+  battle.daxueNextAt = dreamNow + (typeof DAXUE_DECAY_MS === 'number' ? DAXUE_DECAY_MS : 2000);
   battle.lastWeirdPoisonAt = dreamNow;
   battle.sparNpcId = '';
   battle.dreamId = def.id;

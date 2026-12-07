@@ -60,6 +60,7 @@ function startSpar(npcId) {
   const sparNow = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   battle.lastPozhanAt = sparNow;
   battle.jiumaiNextAt = sparNow + JIUMAI_DECAY_MS;
+  battle.daxueNextAt = sparNow + (typeof DAXUE_DECAY_MS === 'number' ? DAXUE_DECAY_MS : 2000);
   battle.sparNpcId = npcId;
   battle.dreamId = '';
   battle.storyBattleId = '';

@@ -1991,11 +1991,11 @@ const BOND_SKILL_MAX_LEVEL = 100;
 const BOND_CULT_INTERVAL_MS = 60 * 60 * 1000;
 const BOND_COMPANION_CULT_INTERVAL_MS = 30 * 60 * 1000;
 const BOND_COMPANION_GAIN_INTERVAL_MS = 10 * 60 * 1000;
-const BOND_STAT_GROW_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const BOND_STAT_GROW_INTERVAL_MS = 60 * 60 * 1000;
 const BOND_SPAR_ID = 'xiaPuying';
-/* 羁绊角色每两小时自行增长 5% 的根骨/悟性/定力（最小 1） */
+/* 羁绊角色每小时自行增长 2% 的根骨/悟性/定力（最小 1） */
 const BOND_GROWTH_KEYS = ['root', 'comp', 'luck'];
-const BOND_GROWTH_RATIO = 0.05;
+const BOND_GROWTH_RATIO = 0.02;
 
 let selectedBondCharId = 'xiaPuying';
 
@@ -2018,6 +2018,11 @@ function getUnlockedBondCharIds() {
 function getBondValue(charId = 'xiaPuying') {
   const def = getBondCharDef(charId);
   return Math.max(0, Number(player[def.bondKey]) || 0);
+}
+
+/* 每 10 羁绊提升羁绊角色 0.5% 的每重武功收益 */
+function getBondPerLayerMult(charId = 'xiaPuying') {
+  return 1 + Math.floor(getBondValue(charId) / 10) * 0.005;
 }
 
 function addBondValue(charId, delta) {
@@ -2199,24 +2204,25 @@ function getBondNeiLiRatePerMin(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const luck = getBondLuck(charId);
   const luckMult = 1 + Math.max(0, luck) * 0.025;
+  const m = getBondPerLayerMult(charId);
   let perMin = 0;
   const tanafaLv = Math.floor(Number(b.levels.tanafa) || 0);
-  if (tanafaLv > 0) perMin += calcNeiLiRate(tanafaLv, luck);
+  if (tanafaLv > 0) perMin += calcNeiLiRate(tanafaLv, luck) * m;
   const huomaiLv = Math.floor(Number(b.levels.huomai) || 0);
   if (huomaiLv > 0 && typeof HUOMAI_RATE_PER_LEVEL === 'number') {
-    perMin += (huomaiLv * HUOMAI_RATE_PER_LEVEL) * luckMult;
+    perMin += (huomaiLv * HUOMAI_RATE_PER_LEVEL * m) * luckMult;
   }
   const yuxuLv = Math.floor(Number(b.levels.yuxu) || 0);
   if (yuxuLv > 0 && typeof YUXU_RATE_PER_LEVEL === 'number') {
-    perMin += (yuxuLv * YUXU_RATE_PER_LEVEL) * luckMult;
+    perMin += (yuxuLv * YUXU_RATE_PER_LEVEL * m) * luckMult;
   }
   const yinjianLv = Math.floor(Number(b.levels.yinjian) || 0);
   if (yinjianLv > 0 && typeof YINJIAN_RATE_PER_LEVEL === 'number') {
-    perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL) * luckMult;
+    perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL * m) * luckMult;
   }
   const feijiangLv = Math.floor(Number(b.levels.feijiang) || 0);
   if (feijiangLv > 0 && typeof FEIJIANG_RATE_PER_LEVEL === 'number') {
-    perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL) * luckMult;
+    perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL * m) * luckMult;
   }
   return perMin * (1 + getBondValue(charId) / 500);
 }
@@ -2225,7 +2231,8 @@ function getBondSpeed(charId = 'xiaPuying') {
   const def = getBondCharDef(charId);
   const b = ensureBondChar(charId);
   const lv = Number(b.levels.qingyuan) || 0;
-  const qySpd = lv > 0 ? (lv * 0.02 + getQingyuanSpeedBonus(lv)) : 0;
+  const m = getBondPerLayerMult(charId);
+  const qySpd = lv > 0 ? (lv * 0.02 * m + getQingyuanSpeedBonus(lv)) : 0;
   return def.speed + qySpd + getBondExtraMartialStats(charId).speed;
 }
 
@@ -2233,7 +2240,8 @@ function getBondAccuracy(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  let acc = 0.9 + qy * 0.0075 + (ex.accuracy || 0);
+  const m = getBondPerLayerMult(charId);
+  let acc = 0.9 + qy * 0.0075 * m + (ex.accuracy || 0);
   if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
     acc += (getBondBlade('xieXiaoju') / 10) / 100;
   }
@@ -2244,7 +2252,8 @@ function getBondEvasion(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  let eva = 0.10 + qy * 0.01 + (qy >= 25 ? 0.1 : 0) + (ex.evasion || 0);
+  const m = getBondPerLayerMult(charId);
+  let eva = 0.10 + qy * 0.01 * m + (qy >= 25 ? 0.1 : 0) + (ex.evasion || 0);
   if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
     eva += (getBondBlade('xieXiaoju') / 10) / 100;
   }
@@ -2256,7 +2265,9 @@ function getBondOwnHidden(charId = 'xiaPuying') {
   const def = getBondCharDef(charId);
   const b = ensureBondChar(charId);
   const feiLv = Number(b.levels.feishipo) || 0;
-  return def.hiddenBase + (feiLv > 0 ? getFeishipoHiddenBonus(feiLv, false) : 0);
+  const m = getBondPerLayerMult(charId);
+  const feiBonus = feiLv > 0 ? (feiLv * 3 * m + (feiLv >= 20 ? 30 : 0) + (feiLv >= 100 ? 1500 : 0)) : 0;
+  return def.hiddenBase + feiBonus;
 }
 
 /* 羁绊角色的最终暗器：夏扑萤 20 羁绊起，额外 + 玩家总暗器/10 */
@@ -2296,7 +2307,7 @@ function getXieXiaojuYijiBonus() {
   return getBondBlade('xieXiaoju') / 50;
 }
 
-/* 陪伴角色给玩家附加相当于其 floor(15 + 羁绊/100)% 的全属性（绝不调用 player getter，避免递归） */
+/* 陪伴角色给玩家附加相当于其 floor(15 + 羁绊/100)/4 % 的全属性（绝不调用 player getter，避免递归） */
 function getCompanionAttrBonus(key) {
   if (!player || !player.surname) return 0;
   const ids = getActiveCompanionIds();
@@ -2305,7 +2316,7 @@ function getCompanionAttrBonus(key) {
   ids.forEach(cid => {
     const def = getBondCharDef(cid);
     const ex = getBondExtraMartialStats(cid);
-    const sharePct = Math.floor(15 + getBondValue(cid) / 100);
+    const sharePct = Math.floor(15 + getBondValue(cid) / 100) / 4;
     const ratio = sharePct / 100;
     let val = 0;
     if (key === 'root') val = getBondRoot(cid);
@@ -2319,7 +2330,7 @@ function getCompanionAttrBonus(key) {
     else if (key === 'changbing') val = (Number(def.changbing) || 0) + ex.changbing;
     else if (key === 'qimen') val = (Number(def.qimen) || 0) + ex.qimen;
     else if (key === 'hidden') val = getBondOwnHidden(cid) + ex.hidden;
-    else if (key === 'medicine') val = Number(def.medicine) || 0;
+    else if (key === 'medicine') val = (Number(def.medicine) || 0) + (Number(ex.medicine) || 0);
     else if (key === 'poison') val = Number(def.poison) || 0;
     if (val > 0) sum += Math.floor(val * ratio);
   });
@@ -2393,7 +2404,7 @@ function bondCultivationTick() {
     const b = ensureBondChar(cid);
     const isComp = activeCompanions.includes(cid);
 
-    /* 陪伴角色每 10 分钟 +2 羁绊 */
+    /* 陪伴角色每 10 分钟 +5 羁绊 */
     if (isComp) {
       let bondTicks = Math.floor((now - b.lastCompanionBondAt) / BOND_COMPANION_GAIN_INTERVAL_MS);
       if (bondTicks < 0) bondTicks = 0;
@@ -2404,7 +2415,7 @@ function bondCultivationTick() {
         b.lastCompanionBondAt += bondTicks * BOND_COMPANION_GAIN_INTERVAL_MS;
       }
       if (bondTicks > 0) {
-        addBondValue(cid, bondTicks * 2);
+        addBondValue(cid, bondTicks * 5);
         anyChanged = true;
       }
     } else {
@@ -2438,8 +2449,8 @@ function bondCultivationTick() {
 
     let statTicks = Math.floor((now - b.lastGrowthAt) / BOND_STAT_GROW_INTERVAL_MS);
     if (statTicks < 0) statTicks = 0;
-    if (statTicks > 12) {
-      statTicks = 12;
+    if (statTicks > 24) {
+      statTicks = 24;
       b.lastGrowthAt = now;
     } else if (statTicks > 0) {
       b.lastGrowthAt += statTicks * BOND_STAT_GROW_INTERVAL_MS;
@@ -2523,7 +2534,7 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
     changbing: sparChangbing,
     qimen: sparQimen,
     hidden: sparHidden,
-    medicine: Number(def.medicine) || 0,
+    medicine: (Number(def.medicine) || 0) + (Number(extraStats.medicine) || 0),
     poison: Number(def.poison) || 0,
     accuracy: getBondAccuracy(cid),
     evasion: getBondEvasion(cid),
@@ -2532,7 +2543,7 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
     luck: sparLuck,
     yijiPoints: sparMaxMartial / 10 + (Number(extraStats.yijiPoints) || 0),
     xushiPoints: sparComp * 0.5 + (Number(extraStats.xushiPoints) || 0),
-    mianmianPoints: sparRoot * 0.5 + (Number(extraStats.mianmianPoints) || 0),
+    mianmianPoints: sparRoot * 0.5 + ((Number(b.levels.qingyuan) || 0) >= 10 ? 5 : 0) + (Number(extraStats.mianmianPoints) || 0),
     shenningPoints: sparLuck * 0.5 + (Number(extraStats.shenningPoints) || 0),
     xiejinPoints: neiLi / 100 + (Number(extraStats.xiejinPoints) || 0),
     shanjunLevel: shanjunLv,
@@ -2586,6 +2597,7 @@ function startBondSpar(charId = selectedBondCharId) {
   const bondSparNow = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   battle.lastPozhanAt = bondSparNow;
   battle.jiumaiNextAt = bondSparNow + JIUMAI_DECAY_MS;
+  battle.daxueNextAt = bondSparNow + (typeof DAXUE_DECAY_MS === 'number' ? DAXUE_DECAY_MS : 2000);
   battle.lastWeirdPoisonAt = 0;
   battle.sparNpcId = cid;
   battle.dreamId = '';
@@ -2752,6 +2764,7 @@ function prepareStoryBattle() {
   const storyBattleNow = typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now();
   battle.lastPozhanAt = storyBattleNow;
   battle.jiumaiNextAt = storyBattleNow + JIUMAI_DECAY_MS;
+  battle.daxueNextAt = storyBattleNow + (typeof DAXUE_DECAY_MS === 'number' ? DAXUE_DECAY_MS : 2000);
   battle.lastWeirdPoisonAt = 0;
   battle.sparNpcId = '';
   battle.dreamId = '';
@@ -2901,7 +2914,8 @@ function peiWenxiuStrike(e, opts) {
     return;
   }
 
-  totalDmg = Math.max(0, perHitRaw * hitCount - fighterDR(target));
+  const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, target) : 1;
+  totalDmg = Math.max(0, perHitRaw * hitCount * neiMult - fighterDR(target));
   const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, target) : { triggered: false, mult: 1 };
   if (yiji.triggered) totalDmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) totalDmg *= Number(e.damageDealtMult);
@@ -2976,7 +2990,8 @@ function peiWenxiuCounter(attacker) {
   const own = fighterAttackValue(e, 'sword');
   const against = fighterDefenseValue(attacker, 'sword');
   let dmg = (20 + own + (own - against / 2) * 2.5) * 1.25 * 2 * 3;
-  dmg = Math.max(0, dmg - fighterDR(attacker));
+  const neiMult = typeof getNeiLiDamageMultiplier === 'function' ? getNeiLiDamageMultiplier(e, attacker) : 1;
+  dmg = Math.max(0, dmg * neiMult - fighterDR(attacker));
   const yiji = typeof resolveAttackYiji === 'function' ? resolveAttackYiji(e, attacker) : { triggered: false, mult: 1 };
   if (yiji.triggered) dmg *= yiji.mult;
   if (Number(e.damageDealtMult) > 0) dmg *= Number(e.damageDealtMult);
@@ -3418,13 +3433,14 @@ function handleStoryBattleEnd(result) {
   completeStoryBattleEnd(id, result);
 }
 
-/* 计算羁绊角色通过武功获得的属性加成（不吃玩家见微知著倍率；青鸢/飞石破/淬火呼吸法在各自专用 getter 中统一计算，此处跳过以免重复） */
+/* 计算羁绊角色通过武功获得的属性加成（不吃玩家见微知著倍率；每 10 羁绊提升 0.5% 每重武功收益；青鸢/飞石破/淬火呼吸法在各自专用 getter 中统一计算，此处跳过以免重复） */
 function getBondExtraMartialStats(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
+  const m = getBondPerLayerMult(charId);
   const extra = {
     fist: 0, sword: 0, blade: 0, changbing: 0, qimen: 0, hidden: 0,
     neili: 0, con: 0, root: 0, comp: 0, luck: 0, speed: 0, accuracy: 0, evasion: 0, conMult: 1,
-    hpRegen: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
+    medicine: 0, hpRegen: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
   };
   const mine = Array.isArray(player.skills) ? player.skills : [];
 
@@ -3434,103 +3450,105 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
     if (lv <= 0) return;
 
     if (id === 'zhenshan') {
-      extra.fist += lv * 3 + (lv >= 100 ? 1000 : 0);
+      extra.fist += lv * 3 * m + (lv >= 100 ? 1000 : 0);
       if (typeof getWangbaConBonus === 'function') extra.con += getWangbaConBonus(lv);
       if (typeof getWangbaRootBonus === 'function') extra.root += getWangbaRootBonus(lv);
       return;
     }
     if (id === 'jiusi') {
-      extra.sword += lv * 3 + (lv >= 5 ? 10 : 0) + (lv >= 10 ? 20 : 0) + (lv >= 50 ? 50 : 0) + (lv >= 100 ? 1000 : 0);
+      extra.sword += lv * 3 * m + (lv >= 5 ? 10 : 0) + (lv >= 10 ? 20 : 0) + (lv >= 50 ? 120 : 0) + (lv >= 100 ? 1000 : 0);
       if (typeof getJiusiCompBonus === 'function') extra.comp += getJiusiCompBonus(lv);
       if (typeof getJiusiNeiLiBonus === 'function') extra.neili += getJiusiNeiLiBonus(lv);
+      if (typeof getJiusiShenningBonus === 'function') extra.shenningPoints += getJiusiShenningBonus(lv);
       return;
     }
     if (id === 'paodingDao') {
-      extra.blade += lv * 3 + (lv >= 5 ? 15 : 0) + (lv >= 50 ? 50 : 0) + (lv >= 100 ? 1000 : 0);
+      extra.blade += lv * 3 * m + (lv >= 5 ? 15 : 0) + (lv >= 50 ? 50 : 0) + (lv >= 100 ? 1000 : 0);
       if (typeof getPaodingDaoConBonus === 'function') extra.con += getPaodingDaoConBonus(lv);
       if (typeof getPaodingDaoCompBonus === 'function') extra.comp += getPaodingDaoCompBonus(lv);
       if (typeof getPaodingDaoSpeedBonus === 'function') extra.speed += getPaodingDaoSpeedBonus(lv);
       return;
     }
     if (id === 'taiyi') {
-      extra.sword += lv * 15;
-      extra.accuracy += lv * 0.01;
-      extra.yijiPoints += lv + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0);
+      extra.sword += lv * 15 * m;
+      extra.accuracy += lv * 0.01 * m;
+      extra.yijiPoints += lv * m + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0);
       return;
     }
     if (id === 'lingxu') {
-      extra.speed += lv * 0.07 + (lv >= 10 ? 0.3 : 0) + (lv >= 30 ? 1 : 0);
-      extra.accuracy += lv * 0.03;
-      extra.evasion += lv * 0.025 + (lv >= 10 ? 0.15 : 0) + (lv >= 30 ? 0.35 : 0);
-      extra.xushiPoints += lv + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 30 : 0);
+      extra.speed += lv * 0.07 * m + (lv >= 10 ? 0.3 : 0) + (lv >= 30 ? 1 : 0);
+      extra.accuracy += lv * 0.03 * m;
+      extra.evasion += lv * 0.025 * m + (lv >= 10 ? 0.15 : 0) + (lv >= 30 ? 0.35 : 0);
+      extra.xushiPoints += lv * m + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 30 : 0);
       return;
     }
     if (id === 'qiangshen') {
-      extra.con += 2 + lv * 2 + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 100 : 0) + (lv > 50 ? (lv - 50) * 2 : 0);
+      extra.con += 2 + lv * 2 * m + (lv >= 10 ? 10 : 0) + (lv >= 30 ? 100 : 0) + (lv > 50 ? (lv - 50) * 2 * m : 0);
       if (typeof getQiangshenRootBonus === 'function') extra.root += getQiangshenRootBonus(lv);
       if (lv >= 100) extra.conMult *= 1.2;
       return;
     }
     if (id === 'huomai') {
-      extra.root += Math.floor(lv / 5);
+      extra.root += Math.floor(lv / 5) * m;
+      extra.medicine += lv * 5 * m + (lv >= 20 ? 100 : 0) + (lv >= 50 ? 500 : 0) + (lv >= 100 ? 1000 : 0);
       return;
     }
     if (id === 'yuxu') {
-      extra.con += lv * 20;
-      extra.xiejinPoints += lv;
-      extra.mianmianPoints += lv;
+      extra.con += lv * 20 * m;
+      extra.xiejinPoints += lv * m;
+      extra.mianmianPoints += lv * m;
       if (lv >= 100) { extra.accuracy += 1; extra.evasion += 1; }
       return;
     }
     if (id === 'shanjun') {
-      extra.blade += lv * 20;
-      extra.accuracy += lv * 0.006;
-      extra.evasion += lv * 0.006 + (lv >= 20 ? 0.20 : 0) + (lv >= 50 ? 0.30 : 0);
-      extra.yijiPoints += lv * 0.5 + (lv >= 10 ? 5 : 0) + (lv >= 30 ? 20 : 0);
-      extra.xushiPoints += lv * 0.5 + (lv >= 10 ? 5 : 0);
+      extra.blade += lv * 20 * m;
+      extra.accuracy += lv * 0.006 * m;
+      extra.evasion += lv * 0.006 * m + (lv >= 20 ? 0.20 : 0) + (lv >= 50 ? 0.30 : 0);
+      extra.yijiPoints += lv * 0.5 * m + (lv >= 10 ? 5 : 0) + (lv >= 30 ? 20 : 0);
+      extra.xushiPoints += lv * 0.5 * m + (lv >= 10 ? 5 : 0);
       if (lv >= 50) extra.mianmianPoints += 20;
       return;
     }
     if (id === 'xiaozui') {
-      extra.speed += lv * 0.09 + (lv >= 10 ? 0.25 : 0) + (lv >= 25 ? 0.75 : 0) + (lv >= 55 ? 0.75 : 0);
-      extra.accuracy += lv * 0.02;
-      extra.evasion += lv * 0.02 + (lv >= 55 ? 0.55 : 0);
-      extra.mianmianPoints += lv * 0.5 + (lv >= 10 ? 10 : 0);
-      extra.xushiPoints += lv * 0.5 + (lv >= 10 ? 10 : 0) + (lv >= 55 ? 10 : 0);
+      extra.speed += lv * 0.09 * m + (lv >= 10 ? 0.25 : 0) + (lv >= 25 ? 0.75 : 0) + (lv >= 55 ? 0.75 : 0);
+      extra.accuracy += lv * 0.02 * m;
+      extra.evasion += lv * 0.02 * m + (lv >= 55 ? 0.55 : 0);
+      extra.mianmianPoints += lv * 0.5 * m + (lv >= 10 ? 10 : 0);
+      extra.xushiPoints += lv * 0.5 * m + (lv >= 10 ? 10 : 0) + (lv >= 55 ? 10 : 0);
       extra.yijiPoints += (lv >= 25 ? 20 : 0) + (lv >= 55 ? 10 : 0);
       return;
     }
     if (id === 'yinjian') {
-      extra.con += lv * 20;
+      extra.con += lv * 20 * m;
       if (lv >= 10) { extra.neili += 500; extra.hpRegen += 150; extra.root += 10; }
       if (lv >= 20) { extra.shenningPoints += 15; extra.accuracy += 0.20; extra.evasion += 0.20; }
-      extra.mianmianPoints += lv;
-      extra.yijiPoints += lv * 0.5 + (lv >= 35 ? 20 : 0);
+      extra.mianmianPoints += lv * m;
+      extra.yijiPoints += lv * 0.5 * m + (lv >= 35 ? 20 : 0);
       if (lv >= 50) { extra.neili += 3000; extra.con += 350; extra.hpRegen += 350; extra.root += 20; }
       return;
     }
     if (id === 'fangtian') {
-      extra.changbing += lv * 10 + (lv >= 10 ? 60 : 0) + (lv >= 35 ? 180 : 0);
-      extra.accuracy += lv * 0.008;
-      extra.yijiPoints += lv * 0.6 + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0) + (lv >= 50 ? 35 : 0);
+      extra.changbing += lv * 10 * m + (lv >= 10 ? 60 : 0) + (lv >= 35 ? 180 : 0);
+      extra.accuracy += lv * 0.008 * m;
+      extra.yijiPoints += lv * 0.6 * m + (lv >= 10 ? 10 : 0) + (lv >= 35 ? 20 : 0) + (lv >= 50 ? 35 : 0);
       return;
     }
     if (id === 'feijiang') {
-      extra.con += lv * 10 + (lv >= 20 ? 120 : 0) + (lv >= 50 ? 350 : 0);
+      extra.con += lv * 10 * m + (lv >= 20 ? 120 : 0) + (lv >= 50 ? 350 : 0);
       if (lv >= 10) { extra.neili += 350; extra.root += 8; extra.xiejinPoints += 10; }
       if (lv >= 20) { extra.neili += 800; extra.yijiPoints += 15; }
       if (lv >= 35) { extra.neili += 1600; extra.yijiPoints += 20; }
       if (lv >= 50) { extra.neili += 3000; extra.root += 15; extra.yijiPoints += 30; }
-      extra.yijiPoints += lv * 0.5;
-      extra.mianmianPoints += lv * 0.6;
+      extra.yijiPoints += lv * 0.5 * m;
+      extra.mianmianPoints += lv * 0.6 * m;
       return;
     }
     if (id === 'hulao') {
-      extra.con += lv * 12 + (lv >= 10 ? 80 : 0) + (lv >= 20 ? 160 : 0) + (lv >= 50 ? 400 : 0);
+      extra.con += lv * 12 * m + (lv >= 10 ? 80 : 0) + (lv >= 20 ? 160 : 0) + (lv >= 50 ? 400 : 0);
       if (lv >= 10) extra.hpRegen += 40;
       if (lv >= 20) extra.root += 10;
       if (lv >= 35) { extra.hpRegen += 100; extra.yijiPoints += 20; }
-      extra.evasion += lv * 0.004;
+      extra.evasion += lv * 0.004 * m;
       if (lv >= 50) extra.conMult *= 1.12;
       return;
     }
@@ -3538,15 +3556,15 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
     const playerSkill = mine.find(s => s && s.id === id);
     if (!playerSkill || typeof skillMatchesCategory !== 'function') return;
 
-    if (skillMatchesCategory(playerSkill, '剑法')) extra.sword += lv * 3;
-    else if (skillMatchesCategory(playerSkill, '刀法')) extra.blade += lv * 3;
-    else if (skillMatchesCategory(playerSkill, '长兵')) extra.changbing += lv * 3;
-    else if (skillMatchesCategory(playerSkill, '奇门')) extra.qimen += lv * 3;
-    else if (skillMatchesCategory(playerSkill, '暗器')) extra.hidden += lv * 3;
-    else if (skillMatchesCategory(playerSkill, '招式')) extra.fist += lv * 3;
-    else if (playerSkill.type === '外功') extra.con += lv * 2;
-    else if (playerSkill.type === '内功') extra.neili += lv * 5;
-    else if (playerSkill.type === '轻功') extra.speed += lv * 0.02;
+    if (skillMatchesCategory(playerSkill, '剑法')) extra.sword += lv * 3 * m;
+    else if (skillMatchesCategory(playerSkill, '刀法')) extra.blade += lv * 3 * m;
+    else if (skillMatchesCategory(playerSkill, '长兵')) extra.changbing += lv * 3 * m;
+    else if (skillMatchesCategory(playerSkill, '奇门')) extra.qimen += lv * 3 * m;
+    else if (skillMatchesCategory(playerSkill, '暗器')) extra.hidden += lv * 3 * m;
+    else if (skillMatchesCategory(playerSkill, '招式')) extra.fist += lv * 3 * m;
+    else if (playerSkill.type === '外功') extra.con += lv * 2 * m;
+    else if (playerSkill.type === '内功') extra.neili += lv * 5 * m;
+    else if (playerSkill.type === '轻功') extra.speed += lv * 0.02 * m;
   });
 
   return extra;
@@ -3600,7 +3618,8 @@ function buildBondCharCardHtml(cid, activeCompanions, busy) {
 
   const rate = getBondNeiLiRatePerMin(cid);
   const cultTimes = calcBondCultTimes(getBondRoot(cid), getBondComp(cid));
-  const sharePct = Math.floor(15 + bond / 100);
+  const sharePct = Math.floor(15 + bond / 100) / 4;
+  const perLayerBoostPct = Math.floor(bond / 10) * 0.5;
   const unlockLines = [];
   if (cid === 'xiaPuying') {
     if (bond >= 20) {
@@ -3626,12 +3645,12 @@ function buildBondCharCardHtml(cid, activeCompanions, busy) {
     }
   }
   const noteText =
-    `战斗中全属性 +${fmtBondInt(bond * 0.1)}%\n` +
+    `每重武功收益 +${fmtRate(perLayerBoostPct)}%（每10羁绊 +0.5%）\n` +
     `与其切磋的经验奖励 +${fmtBondInt(bond * 0.5)}%\n` +
-    `陪伴加成：为你附加其 ${sharePct}% 全属性，每10分钟羁绊 +2，自动修炼武功速度翻倍\n` +
+    `陪伴加成：为你附加其 ${fmtRate(sharePct)}% 全属性，每10分钟羁绊 +5，自动修炼武功速度翻倍\n` +
     `内力增速 ${fmtRate(Math.round(rate * 1000) / 1000)}/分钟\n` +
     `每${isComp ? '半' : ''}小时自动修炼 ${cultTimes} 次武功\n` +
-    `每两小时根骨、悟性、定力 +${Math.round(BOND_GROWTH_RATIO * 100)}%（至少 +1）` +
+    `每小时根骨、悟性、定力 +${Math.round(BOND_GROWTH_RATIO * 100)}%（至少 +1）` +
     (unlockLines.length ? `\n---\n${unlockLines.join('\n')}` : '');
 
   const sparCd = getSparCdLeft(cid);
@@ -4303,7 +4322,7 @@ function updateAttrUI() {
   $('a-neili-rate').textContent = fmtRate(getNeiLiRatePerMin()) + '/分钟';
   $('a-neili-dmg').textContent = fmtNum(Math.round(getNeiLiDamageBonus() * 10) / 10);
   $('a-neili-dr').textContent = fmtNum(Math.round(getNeiLiDR() * 10) / 10);
-  $('a-shenning').textContent = formatPercent(getShenningRate());
+  $('a-shenning').textContent = fmtBondStat(getShenningPoints());
   $('a-speed').textContent = fmtDecimal(Math.round(getTotalSpeed() * 100) / 100);
 
   const hitEl = $('a-hit');
@@ -4311,13 +4330,13 @@ function updateAttrUI() {
   const evadeEl = $('a-evade');
   if (evadeEl) evadeEl.textContent = formatPercent(getEvasionRate());
   const comboEl = $('a-combo');
-  if (comboEl) comboEl.textContent = formatPercent(getMianmianRate());
+  if (comboEl) comboEl.textContent = fmtBondStat(getMianmianPoints());
   const critEl = $('a-crit');
-  if (critEl) critEl.textContent = formatPercent(getXushiRate());
+  if (critEl) critEl.textContent = fmtBondStat(getXushiPoints());
   const yijiEl = $('a-yiji');
-  if (yijiEl && typeof getYijiRate === 'function') yijiEl.textContent = formatPercent(getYijiRate());
+  if (yijiEl && typeof getYijiPoints === 'function') yijiEl.textContent = fmtBondStat(getYijiPoints());
   const xiejinEl = $('a-xiejin');
-  if (xiejinEl && typeof getXiejinRate === 'function') xiejinEl.textContent = formatPercent(getXiejinRate());
+  if (xiejinEl && typeof getXiejinPoints === 'function') xiejinEl.textContent = fmtBondStat(getXiejinPoints());
   const bondEl = $('a-bond');
   if (bondEl) bondEl.textContent = fmtBondStat(getBondValue());
 

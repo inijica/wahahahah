@@ -48,7 +48,7 @@ function getAvailableCookRecipes() {
 
 function getCookingStoveInfo() {
   if (typeof storyFlags !== 'undefined' && storyFlags.arrivedCapital) {
-    return { name: '小宅灶台', title: '住 处 · 灶 台 烹 饪', bonus: 20 };
+    return { name: '小宅灶台', title: '住 处 · 灶 台 烹 饪', bonus: 30 };
   }
   const baseBonus = (typeof COOK_RECIPES !== 'undefined' && COOK_RECIPES[cookingState.recipe])
     ? COOK_RECIPES[cookingState.recipe].stoveBonus
@@ -555,7 +555,7 @@ function finishCooking() {
         const vegName = ITEM_DEFS[it.vegId] ? ITEM_DEFS[it.vegId].name : '菜';
         const name = buildStewName(vegName, fishName, tier);
         outItemId = 'shucaiDunyu';
-        expMult = 1.75;
+        expMult = 2.5;
         itemData = {
           fishId: it.fishId,
           fishName,

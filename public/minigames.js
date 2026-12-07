@@ -11,7 +11,7 @@ const MG_TETRIS_H = MG_TETRIS_ROWS * MG_TETRIS_CELL; // 512
 /* 踏云落渊 / 铁山横冲 / 对影试招 统一宽画布 450×520 */
 const MG_BASE_SCORE_MULT = 1.15;             // 4 个小游戏基础积分统一提升 15%
 const MG_SHAFT_W = 450;
-const MG_SHAFT_H = 520;
+const MG_SHAFT_H = 572; // 延长 10%（520 → 572）以降低坠渊与压顶难度
 const MG_SHAFT_CEILING_H = 26;
 const MG_SHAFT_BASE_SCROLL_PX = 42;
 const MG_SHAFT_BASE_JUMP_VY = -360 * Math.sqrt(1.35); // 基础跳跃高度 +35%
@@ -22,6 +22,8 @@ const MG_SHAFT_ARROW_BASE_CROSS_SEC = 3.0;
 const MG_SHAFT_ARROW_DEBUFF_SEC = 2.0;
 const MG_SHAFT_ARROW_SLOW_MULT = 0.65;        // 移速降低 35%
 const MG_SHAFT_ARROW_JUMP_HEIGHT_MULT = 0.65; // 跳跃能力降低 35%
+const MG_SHAFT_PLAYER_W = 22 * 0.8;           // 人物瘦身 20%（17.6）
+const MG_SHAFT_PLAYER_H = 26;
 
 /* 铁山横冲（外功：蓄力撞阵，一穿多破桩 / 借石弹射 / 钟鸣震场 / 金刚霸体） */
 const MG_WF_W = 450;
@@ -68,7 +70,10 @@ const MG_DUEL_ATTACK_CD = 1 / 3;          // 攻速上限：每秒最多 3 刀
 const MG_DUEL_ATTACK_RANGE = 76;          // 近身自动出招半径
 const MG_DUEL_DASH_DIST = 112;
 const MG_DUEL_DASH_DUR = 0.16;
-const MG_DUEL_DASH_IFRAMES = 0.175;       // 闪避无敌/识破判定窗口（0.27 → 0.175，触发难度提升约 35%，仍覆盖完整 0.16s 冲刺）
+const MG_DUEL_DASH_IFRAMES = 0.16;        // 闪避无敌帧（完整覆盖 0.16s 冲刺位移，避免按出闪避掉血）
+const MG_DUEL_INSIGHT_WINDOW = 0.15;      // 识破触发窗口 0.15 秒
+const MG_DUEL_CHAIN_INSIGHT_WINDOW = 0.10; // 连按闪避时，第二次闪避识破窗口收紧至 0.10 秒
+const MG_DUEL_DASH_CHAIN_WINDOW = 0.75;   // 0.75 秒内连续闪避视作连按闪避
 const MG_DUEL_DASH_CD = 1.15 / 1.25;      // 闪避恢复速度加快 25%（每层约 0.92 秒）
 const MG_DUEL_DASH_MAX_CHARGES = 2;       // 闪避上限 2 次
 const MG_DUEL_INSIGHT_DUR = 2.0;          // 极限闪避「识破」持续 2 秒
@@ -733,12 +738,19 @@ function mgUpdateTetris(dt) {
    2. 踏云落渊（轻功）
    ============================================================================ */
 function mgGetShaftWidthMult(elapsedSec = minigame.elapsedSec) {
-  return Math.max(0.30, 1 - 0.0025 * Math.max(0, Number(elapsedSec) || 0));
+  return Math.max(0.30, 1 - 0.0035 * Math.max(0, Number(elapsedSec) || 0));
 }
 
 function mgGetShaftArrowRate(elapsedSec = minigame.elapsedSec) {
-  /* 每秒加快 1%，最多加快 200%（即最高 3.0 倍） */
-  return Math.min(3.0, 1 + 0.01 * Math.max(0, Number(elapsedSec) || 0));
+  /* 每秒加快 1%，最高提速 100%（即最高 2.0 倍，100 秒达上限） */
+  return Math.min(2.0, 1 + 0.01 * Math.max(0, Number(elapsedSec) || 0));
+}
+
+function mgGetShaftArrowCount(elapsedSec = minigame.elapsedSec) {
+  /* 提速至 +100%（100 秒）后，每 35 秒额外多发射 1 支箭矢 */
+  const t = Math.max(0, Number(elapsedSec) || 0);
+  if (t < 100) return 1;
+  return 1 + Math.floor((t - 100) / 35);
 }
 
 function mgMakeShaftPlatform(y, forceSolid = false, prevX = null, fixedBounds = null, rowId = 0) {
@@ -838,17 +850,20 @@ function mgInitShaft() {
     hitFlash: 0,
     bleedDripTimer: 0,
     player: {
-      x: startPlat.x + startPlat.w / 2 - 11,
-      y: startPlat.y - 26,
-      w: 22,
-      h: 26,
+      x: startPlat.x + startPlat.w / 2 - MG_SHAFT_PLAYER_W / 2,
+      y: startPlat.y - MG_SHAFT_PLAYER_H,
+      w: MG_SHAFT_PLAYER_W,
+      h: MG_SHAFT_PLAYER_H,
       vx: 0,
       vy: 0,
       facing: 1,
       groundedPlat: startPlat,
       coyoteTimer: 0.09,
+      springCoyoteTimer: 0,
       jumpBuffer: 0,
-      arrowDebuffTimer: 0
+      arrowDebuffTimer: 0,
+      knockbackVx: 0,
+      knockbackTimer: 0
     }
   };
 }
@@ -871,32 +886,95 @@ function mgShaftSpawnQiOrb(sh) {
   });
 }
 
+function mgShaftSegmentIntersectsRect(x1, y1, x2, y2, rx1, ry1, rx2, ry2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  let t0 = 0;
+  let t1 = 1;
+  const checks = [[-dx, x1 - rx1], [dx, rx2 - x1], [-dy, y1 - ry1], [dy, ry2 - y1]];
+  for (let i = 0; i < 4; i++) {
+    const p = checks[i][0];
+    const q = checks[i][1];
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
 function mgShaftSpawnArrow(sh, elapsedSec = minigame.elapsedSec) {
   const rate = mgGetShaftArrowRate(elapsedSec);
-  const dir = Math.random() < 0.5 ? 1 : -1;
-  const y = Math.round(MG_SHAFT_CEILING_H + 34 + Math.random() * (MG_SHAFT_H - MG_SHAFT_CEILING_H - 68));
+  const count = mgGetShaftArrowCount(elapsedSec);
   const warnDur = Math.max(0.26, 0.52 / Math.sqrt(rate));
-  const speed = (MG_SHAFT_W / MG_SHAFT_ARROW_BASE_CROSS_SEC) * rate;
-  sh.arrows.push({
-    state: 'warn',
-    x: dir === 1 ? 0 : MG_SHAFT_W,
-    y,
-    dir,
-    len: 34,
-    speed,
-    warnTimer: warnDur,
-    maxWarn: warnDur,
-    hit: false
-  });
+  const usedHorizY = [];
+
+  for (let k = 0; k < count; k++) {
+    const isDiagonal = Math.random() < 0.42;
+    let sx, sy, ex, ey, dx, dy;
+    if (isDiagonal) {
+      /* 从左下角或右下角对角发射 */
+      const fromLeft = k > 0 && count >= 2 ? (k % 2 === 0) : (Math.random() < 0.5);
+      sx = fromLeft ? 0 : MG_SHAFT_W;
+      sy = Math.round(MG_SHAFT_H - 12 - Math.random() * 34);
+      ex = fromLeft ? MG_SHAFT_W : 0;
+      ey = Math.round(MG_SHAFT_CEILING_H + 14 + Math.random() * 96);
+      const vx = ex - sx;
+      const vy = ey - sy;
+      const len = Math.hypot(vx, vy) || 1;
+      dx = vx / len;
+      dy = vy / len;
+    } else {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      let y = Math.round(MG_SHAFT_CEILING_H + 34 + Math.random() * (MG_SHAFT_H - MG_SHAFT_CEILING_H - 68));
+      for (let tries = 0; tries < 8 && usedHorizY.some(prevY => Math.abs(prevY - y) < 42); tries++) {
+        y = Math.round(MG_SHAFT_CEILING_H + 34 + Math.random() * (MG_SHAFT_H - MG_SHAFT_CEILING_H - 68));
+      }
+      usedHorizY.push(y);
+      sx = dir === 1 ? 0 : MG_SHAFT_W;
+      sy = y;
+      ex = dir === 1 ? MG_SHAFT_W : 0;
+      ey = y;
+      dx = dir;
+      dy = 0;
+    }
+    const speed = (MG_SHAFT_W / MG_SHAFT_ARROW_BASE_CROSS_SEC) * rate * (isDiagonal ? 1.15 : 1.0);
+    sh.arrows.push({
+      state: 'warn',
+      isDiagonal,
+      sx,
+      sy,
+      ex,
+      ey,
+      x: sx,
+      y: sy,
+      dx,
+      dy,
+      dir: dx >= 0 ? 1 : -1,
+      len: 34,
+      speed,
+      warnTimer: warnDur,
+      maxWarn: warnDur,
+      hit: false
+    });
+  }
   sh.arrowTimer = MG_SHAFT_ARROW_BASE_INTERVAL / rate;
 }
 
-function mgShaftEmitBlood(sh, x, y, arrowDir) {
+function mgShaftEmitBlood(sh, x, y, arrowDxOrDir, arrowDy = 0) {
   const colors = ['#991b1b', '#dc2626', '#ef4444', '#b91c1c', '#7f1d1d'];
+  const flightAng = Math.atan2(arrowDy || 0, arrowDxOrDir || 1);
   for (let i = 0; i < 22; i++) {
     const spread = (Math.random() - 0.5) * 1.45;
-    const baseAngle = arrowDir >= 0 ? -0.25 : Math.PI + 0.25;
-    const angle = i < 16 ? (baseAngle + spread) : (Math.random() * Math.PI * 2);
+    const angle = i < 16 ? (flightAng + spread) : (Math.random() * Math.PI * 2);
     const spd = (75 + Math.random() * 195) * (i < 16 ? 1.0 : 0.55);
     const maxLife = 0.45 + Math.random() * 0.48;
     sh.particles.push({
@@ -933,21 +1011,30 @@ function mgShaftEmitQiBurst(sh, x, y) {
   }
 }
 
-function mgShaftPerformJump(p) {
+function mgShaftPerformJump(p, fromSpring = false) {
+  const isSpringJump = fromSpring || ((p.springCoyoteTimer || 0) > 0);
   p.groundedPlat = null;
   p.coyoteTimer = 0;
+  p.springCoyoteTimer = 0;
   p.jumpBuffer = 0;
   const jumpMult = p.arrowDebuffTimer > 0 ? Math.sqrt(MG_SHAFT_ARROW_JUMP_HEIGHT_MULT) : 1.0;
-  p.vy = MG_SHAFT_BASE_JUMP_VY * jumpMult;
-  mgPlayTone(p.arrowDebuffTimer > 0 ? 310 : 390, 0.07, 'sine', 0.045, p.arrowDebuffTimer > 0 ? 410 : 540);
+  const springMult = isSpringJump ? 1.15 : 1.0;
+  p.vy = MG_SHAFT_BASE_JUMP_VY * jumpMult * springMult;
+  mgPlayTone(
+    p.arrowDebuffTimer > 0 ? 310 : (isSpringJump ? 520 : 390),
+    0.07,
+    'sine',
+    0.045,
+    p.arrowDebuffTimer > 0 ? 410 : (isSpringJump ? 720 : 540)
+  );
 }
 
 function mgShaftJump() {
   const sh = minigame.shaft;
   if (!sh || !sh.player) return;
   const p = sh.player;
-  if (p.groundedPlat || p.coyoteTimer > 0) {
-    mgShaftPerformJump(p);
+  if (p.groundedPlat || p.coyoteTimer > 0 || p.springCoyoteTimer > 0) {
+    mgShaftPerformJump(p, p.springCoyoteTimer > 0);
   } else {
     p.jumpBuffer = 0.12;
   }
@@ -983,6 +1070,7 @@ function mgUpdateShaft(dt) {
   const movePx = Math.max(290, scrollPx * 2.5) * moveMult;
   sh.mistPhase = (sh.mistPhase + dt * 48) % 360;
   if (p.jumpBuffer > 0) p.jumpBuffer = Math.max(0, p.jumpBuffer - dt);
+  if (p.springCoyoteTimer > 0) p.springCoyoteTimer = Math.max(0, p.springCoyoteTimer - dt);
 
   for (let i = 0; i < sh.platforms.length; i++) {
     const plat = sh.platforms[i];
@@ -1003,7 +1091,14 @@ function mgUpdateShaft(dt) {
     if (p.groundedPlat.type === 'left') windVx = -75;
     if (p.groundedPlat.type === 'right') windVx = 75;
   }
-  p.vx = dir * movePx + windVx;
+  let kbVx = 0;
+  if (p.knockbackTimer > 0) {
+    kbVx = p.knockbackVx || 0;
+    p.knockbackTimer = Math.max(0, p.knockbackTimer - dt);
+    p.knockbackVx *= Math.exp(-7 * dt);
+    if (p.knockbackTimer <= 0) p.knockbackVx = 0;
+  }
+  p.vx = dir * movePx + windVx + kbVx;
   if (dir !== 0) p.facing = dir;
   p.x += p.vx * dt;
   if (p.x < 4) p.x = 4;
@@ -1047,15 +1142,20 @@ function mgUpdateShaft(dt) {
             sh.floorCount++;
           }
           if (plat.type === 'spring') {
-            p.vy = -380;
-            p.groundedPlat = null;
-            p.coyoteTimer = 0;
-            p.jumpBuffer = 0;
-            mgPlayTone(460, 0.08, 'sine', 0.05, 640);
+            if (p.jumpBuffer > 0) {
+              mgShaftPerformJump(p, true);
+            } else {
+              p.vy = -380;
+              p.groundedPlat = null;
+              p.coyoteTimer = 0.16;
+              p.springCoyoteTimer = 0.16;
+              mgPlayTone(460, 0.08, 'sine', 0.05, 640);
+            }
           } else {
             p.vy = 0;
             p.groundedPlat = plat;
             p.coyoteTimer = 0.09;
+            p.springCoyoteTimer = 0;
             if (!plat.touched) {
               plat.touched = true;
               mgPlayTone(plat.type === 'fragile' ? 290 : 340, 0.045, 'triangle', 0.04);
@@ -1124,7 +1224,7 @@ function mgUpdateShaft(dt) {
     }
   }
 
-  /* 箭矢：基础每 5 秒随机一行射出、3 秒穿行，速度与间隔随时间 +1%/秒（最高 +200%） */
+  /* 箭矢：基础每 5 秒射出，速度与频率随时间 +1%/秒（最高 +100%），达上限后每 35 秒多加 1 支 */
   sh.arrowTimer -= dt;
   if (sh.arrowTimer <= 0) {
     mgShaftSpawnArrow(sh, minigame.elapsedSec);
@@ -1135,32 +1235,62 @@ function mgUpdateShaft(dt) {
       arr.warnTimer -= dt;
       if (arr.warnTimer <= 0) {
         arr.state = 'fly';
-        arr.x = arr.dir === 1 ? 0 : MG_SHAFT_W;
+        arr.x = arr.sx;
+        arr.y = arr.sy;
         mgPlayTone(290, 0.06, 'triangle', 0.04, 180);
       }
       continue;
     }
-    arr.x += arr.dir * arr.speed * dt;
-    const tailX = arr.x - arr.dir * arr.len;
-    if ((arr.dir === 1 && tailX > MG_SHAFT_W + 12) || (arr.dir === -1 && tailX < -12)) {
+    const prevTailX = arr.x - arr.dx * arr.len;
+    const prevTailY = arr.y - arr.dy * arr.len;
+    arr.x += arr.dx * arr.speed * dt;
+    arr.y += arr.dy * arr.speed * dt;
+    const tailX = arr.x - arr.dx * arr.len;
+    const tailY = arr.y - arr.dy * arr.len;
+    if (
+      (arr.dx > 0 && tailX > MG_SHAFT_W + 16) ||
+      (arr.dx < 0 && tailX < -16) ||
+      (arr.dy < 0 && tailY < MG_SHAFT_CEILING_H - 16) ||
+      (arr.dy > 0 && tailY > MG_SHAFT_H + 16)
+    ) {
       sh.arrows.splice(i, 1);
       continue;
     }
     if (!arr.hit) {
-      const aLeft = Math.min(arr.x, tailX);
-      const aRight = Math.max(arr.x, tailX);
-      const aTop = arr.y - 4;
-      const aBot = arr.y + 4;
-      if (aRight >= p.x + 2 && aLeft <= p.x + p.w - 2 && aBot >= p.y + 2 && aTop <= p.y + p.h - 2) {
+      const hitRect = mgShaftSegmentIntersectsRect(
+        prevTailX,
+        prevTailY,
+        arr.x,
+        arr.y,
+        p.x + 2 - 3,
+        p.y + 2 - 3,
+        p.x + p.w - 2 + 3,
+        p.y + p.h - 2 + 3
+      );
+      if (hitRect) {
         arr.hit = true;
         p.arrowDebuffTimer = MG_SHAFT_ARROW_DEBUFF_SEC;
+        /* 中箭额外附带沿箭矢方向的击退效果 */
+        const kbDirX = Math.abs(arr.dx) > 0.05 ? Math.sign(arr.dx) : (p.x + p.w / 2 < MG_SHAFT_W / 2 ? 1 : -1);
+        p.knockbackVx = kbDirX * 360;
+        p.knockbackTimer = 0.24;
+        p.x = Math.max(4, Math.min(MG_SHAFT_W - 4 - p.w, p.x + kbDirX * 14));
+        if (arr.dy < -0.15) {
+          p.groundedPlat = null;
+          p.vy = Math.min(p.vy, arr.dy * 240);
+        } else if (p.groundedPlat) {
+          p.groundedPlat = null;
+          p.vy = -125;
+        } else {
+          p.vy = Math.min(p.vy, -80);
+        }
         sh.hitFlash = 0.36;
         sh.bleedDripTimer = 0.1;
-        mgShaftEmitBlood(sh, p.x + p.w / 2, arr.y, arr.dir);
+        mgShaftEmitBlood(sh, p.x + p.w / 2, p.y + p.h / 2, arr.dx, arr.dy);
         sh.popups.push({
           x: Math.max(70, Math.min(MG_SHAFT_W - 70, p.x + p.w / 2)),
           y: p.y - 8,
-          text: '中箭！移速/跳跃 -35%',
+          text: '中箭击退！移速/跳跃 -35%',
           color: '#fca5a5',
           timer: 1.25,
           maxTimer: 1.25
@@ -2080,6 +2210,9 @@ function mgInitInkslash() {
     totalHits: 0,
     breaks: 0,
     pointerTarget: null,
+    lastTapAt: 0,
+    lastTapX: 0,
+    lastTapY: 0,
     player: {
       x: MG_INK_W / 2,
       y: 382,
@@ -2097,6 +2230,8 @@ function mgInitInkslash() {
       dashVx: 0,
       dashVy: 0,
       dashIframes: 0,
+      insightWindow: 0,
+      dashChainTimer: 0,
       invulnTimer: 0,
       hurtBlinkTimer: 0,
       insightTimer: 0
@@ -2193,33 +2328,43 @@ function mgDuelTriggerInsight(ink) {
   mgPlayTone(659, 0.10, 'triangle', 0.06, 988);
 }
 
-function mgDuelDash() {
+function mgDuelDash(dirX, dirY) {
   const ink = minigame.inkslash;
   if (!ink || minigame.state !== 'PLAYING') return;
   const p = ink.player;
   if (p.dashCharges <= 0 || p.dashTimer > 0.06) return;
 
-  let dx = (minigame.keys.right ? 1 : 0) - (minigame.keys.left ? 1 : 0);
-  let dy = (minigame.keys.down ? 1 : 0) - (minigame.keys.up ? 1 : 0);
-  if (dx === 0 && dy === 0 && ink.pointerTarget) {
-    const pdx = ink.pointerTarget.x - p.x;
-    const pdy = ink.pointerTarget.y - p.y;
-    const pd = Math.hypot(pdx, pdy);
-    if (pd > 6) { dx = pdx / pd; dy = pdy / pd; }
-  }
-  if (dx === 0 && dy === 0) {
-    dx = p.moveDx || Math.cos(p.facing);
-    dy = p.moveDy || Math.sin(p.facing);
+  let dx = 0;
+  let dy = 0;
+  if (typeof dirX === 'number' && typeof dirY === 'number' && (dirX * dirX + dirY * dirY) > 1e-4) {
+    dx = dirX;
+    dy = dirY;
+  } else {
+    dx = (minigame.keys.right ? 1 : 0) - (minigame.keys.left ? 1 : 0);
+    dy = (minigame.keys.down ? 1 : 0) - (minigame.keys.up ? 1 : 0);
+    if (dx === 0 && dy === 0 && ink.pointerTarget) {
+      const pdx = ink.pointerTarget.x - p.x;
+      const pdy = ink.pointerTarget.y - p.y;
+      const pd = Math.hypot(pdx, pdy);
+      if (pd > 6) { dx = pdx / pd; dy = pdy / pd; }
+    }
+    if (dx === 0 && dy === 0) {
+      dx = p.moveDx || Math.cos(p.facing);
+      dy = p.moveDy || Math.sin(p.facing);
+    }
   }
   const len = Math.hypot(dx, dy) || 1;
   dx /= len;
   dy /= len;
 
+  const isChainedDash = (p.dashChainTimer || 0) > 0;
   const spd = MG_DUEL_DASH_DIST / MG_DUEL_DASH_DUR;
   p.dashVx = dx * spd;
   p.dashVy = dy * spd;
   p.dashTimer = MG_DUEL_DASH_DUR;
   p.dashIframes = MG_DUEL_DASH_IFRAMES;
+  p.insightWindow = isChainedDash ? MG_DUEL_CHAIN_INSIGHT_WINDOW : MG_DUEL_INSIGHT_WINDOW;
+  p.dashChainTimer = MG_DUEL_DASH_CHAIN_WINDOW;
   p.dashCharges = Math.max(0, p.dashCharges - 1);
   p.dashCd = p.dashCharges < (p.dashMaxCharges || MG_DUEL_DASH_MAX_CHARGES)
     ? Math.max(0, MG_DUEL_DASH_CD - (p.dashRecharge || 0))
@@ -2819,10 +2964,10 @@ function mgUpdateInkslash(dt) {
         b.y = atk.startY + (atk.cy - atk.startY) * ratio;
       }
       if (!atk.perfectDodged && !atk.dealtDamage && mgDuelCheckAttackHit(atk, p.x, p.y, p.r)) {
-        if (p.dashIframes > 0 || p.dashTimer > 0) {
+        if (p.insightWindow > 0) {
           atk.perfectDodged = true;
           mgDuelTriggerInsight(ink);
-        } else if (p.invulnTimer <= 0) {
+        } else if (p.dashIframes <= 0 && p.dashTimer <= 0 && p.invulnTimer <= 0) {
           atk.dealtDamage = true;
           mgDuelTakeDamage(ink, `遭【${atk.name}】击中 · 护体 -1`);
           if (minigame.state !== 'PLAYING') return;
@@ -2898,10 +3043,10 @@ function mgUpdateInkslash(dt) {
       continue;
     }
     if (!w.hit && !w.perfectDodged && mgDistPointToSegment(p.x, p.y, prevX, prevY, w.x, w.y) <= w.r + p.r - 3) {
-      if (p.dashIframes > 0 || p.dashTimer > 0) {
+      if (p.insightWindow > 0) {
         w.perfectDodged = true;
         mgDuelTriggerInsight(ink);
-      } else if (p.invulnTimer <= 0) {
+      } else if (p.dashIframes <= 0 && p.dashTimer <= 0 && p.invulnTimer <= 0) {
         w.hit = true;
         mgDuelTakeDamage(ink, '遭游走剑气割伤 · 护体 -1');
         if (minigame.state !== 'PLAYING') return;
@@ -2910,6 +3055,8 @@ function mgUpdateInkslash(dt) {
   }
 
   /* 在受击与识破判定结束后再扣减无敌帧与状态计时，避免按下闪避首帧/末帧漏判 */
+  if (p.insightWindow > 0) p.insightWindow = Math.max(0, p.insightWindow - dt);
+  if (p.dashChainTimer > 0) p.dashChainTimer = Math.max(0, p.dashChainTimer - dt);
   if (p.dashIframes > 0) p.dashIframes = Math.max(0, p.dashIframes - dt);
   if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
   if (p.hurtBlinkTimer > 0) p.hurtBlinkTimer = Math.max(0, p.hurtBlinkTimer - dt);
@@ -3312,9 +3459,10 @@ function mgRenderShaftCanvas() {
       ctx.restore();
     }
 
-    /* 箭矢预警与飞行绘制 */
+    /* 箭矢预警与飞行绘制（支持水平与左下/右下角对角箭矢） */
     for (let i = 0; i < sh.arrows.length; i++) {
       const arr = sh.arrows[i];
+      const ang = Math.atan2(arr.dy || 0, arr.dx || arr.dir || 1);
       if (arr.state === 'warn') {
         const blink = 0.45 + 0.55 * Math.abs(Math.sin((arr.maxWarn - arr.warnTimer) * 18));
         ctx.save();
@@ -3322,57 +3470,55 @@ function mgRenderShaftCanvas() {
         ctx.lineWidth = 1.4;
         ctx.setLineDash([6, 6]);
         ctx.beginPath();
-        ctx.moveTo(0, arr.y);
-        ctx.lineTo(MG_SHAFT_W, arr.y);
+        ctx.moveTo(arr.sx, arr.sy);
+        ctx.lineTo(arr.ex, arr.ey);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        const edgeX = arr.dir === 1 ? 14 : MG_SHAFT_W - 14;
+        const edgeX = arr.sx + (arr.dx || 0) * 15;
+        const edgeY = arr.sy + (arr.dy || 0) * 15;
+        ctx.translate(edgeX, edgeY);
+        ctx.rotate(ang);
         ctx.fillStyle = `rgba(220, 38, 38, ${0.55 + blink * 0.45})`;
         ctx.beginPath();
-        if (arr.dir === 1) {
-          ctx.moveTo(edgeX + 9, arr.y);
-          ctx.lineTo(edgeX - 6, arr.y - 7);
-          ctx.lineTo(edgeX - 6, arr.y + 7);
-        } else {
-          ctx.moveTo(edgeX - 9, arr.y);
-          ctx.lineTo(edgeX + 6, arr.y - 7);
-          ctx.lineTo(edgeX + 6, arr.y + 7);
-        }
+        ctx.moveTo(9, 0);
+        ctx.lineTo(-6, -7);
+        ctx.lineTo(-6, 7);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
       } else {
-        const tipX = arr.x;
-        const tailX = arr.x - arr.dir * arr.len;
         ctx.save();
+        ctx.translate(arr.x, arr.y);
+        ctx.rotate(ang);
+
         /* 破风残影 */
-        const trailGrad = ctx.createLinearGradient(tailX - arr.dir * 26, arr.y, tipX, arr.y);
+        const trailGrad = ctx.createLinearGradient(-arr.len - 26, 0, 0, 0);
         trailGrad.addColorStop(0, 'rgba(248, 113, 113, 0)');
         trailGrad.addColorStop(1, 'rgba(248, 113, 113, 0.38)');
         ctx.strokeStyle = trailGrad;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(tailX - arr.dir * 26, arr.y);
-        ctx.lineTo(tipX, arr.y);
+        ctx.moveTo(-arr.len - 26, 0);
+        ctx.lineTo(0, 0);
         ctx.stroke();
 
         /* 箭杆 */
         ctx.strokeStyle = '#d6b47c';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(tailX, arr.y);
-        ctx.lineTo(tipX - arr.dir * 7, arr.y);
+        ctx.moveTo(-arr.len, 0);
+        ctx.lineTo(-7, 0);
         ctx.stroke();
 
         /* 赤羽箭尾 */
         ctx.strokeStyle = '#dc2626';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(tailX + arr.dir * 5, arr.y);
-        ctx.lineTo(tailX - arr.dir * 2, arr.y - 4.5);
-        ctx.moveTo(tailX + arr.dir * 5, arr.y);
-        ctx.lineTo(tailX - arr.dir * 2, arr.y + 4.5);
+        ctx.moveTo(-arr.len + 5, 0);
+        ctx.lineTo(-arr.len - 2, -4.5);
+        ctx.moveTo(-arr.len + 5, 0);
+        ctx.lineTo(-arr.len - 2, 4.5);
         ctx.stroke();
 
         /* 铁镞箭头 */
@@ -3380,10 +3526,10 @@ function mgRenderShaftCanvas() {
         ctx.strokeStyle = '#7f1d1d';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(tipX, arr.y);
-        ctx.lineTo(tipX - arr.dir * 9, arr.y - 4.2);
-        ctx.lineTo(tipX - arr.dir * 7, arr.y);
-        ctx.lineTo(tipX - arr.dir * 9, arr.y + 4.2);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-9, -4.2);
+        ctx.lineTo(-7, 0);
+        ctx.lineTo(-9, 4.2);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -3397,33 +3543,33 @@ function mgRenderShaftCanvas() {
     if (p.arrowDebuffTimer > 0) {
       ctx.fillStyle = 'rgba(220, 38, 38, 0.24)';
       ctx.beginPath();
-      ctx.arc(cx, p.y + p.h / 2, 18, 0, Math.PI * 2);
+      ctx.arc(cx, p.y + p.h / 2, 16, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = p.arrowDebuffTimer > 0 ? '#dc2626' : '#a34e3f';
     ctx.beginPath();
     ctx.moveTo(cx, p.y + 10);
-    ctx.lineTo(cx - p.facing * 13, p.y + 15);
-    ctx.lineTo(cx - p.facing * 9, p.y + 22);
+    ctx.lineTo(cx - p.facing * 10.5, p.y + 15);
+    ctx.lineTo(cx - p.facing * 7.2, p.y + 22);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = p.arrowDebuffTimer > 0 ? '#fee2e2' : '#f4f1e8';
-    ctx.fillRect(p.x + 4, p.y + 10, p.w - 8, p.h - 11);
+    ctx.fillRect(p.x + 3.2, p.y + 10, p.w - 6.4, p.h - 11);
     ctx.strokeStyle = p.arrowDebuffTimer > 0 ? '#991b1b' : '#30483d';
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(p.x + 4, p.y + 10, p.w - 8, p.h - 11);
+    ctx.strokeRect(p.x + 3.2, p.y + 10, p.w - 6.4, p.h - 11);
     ctx.fillStyle = '#a68a52';
-    ctx.fillRect(p.x + 4, p.y + 17, p.w - 8, 3);
+    ctx.fillRect(p.x + 3.2, p.y + 17, p.w - 6.4, 3);
     ctx.fillStyle = '#f8f2e4';
     ctx.beginPath();
-    ctx.arc(cx, p.y + 6.5, 5, 0, Math.PI * 2);
+    ctx.arc(cx, p.y + 6.5, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#b59a63';
     ctx.beginPath();
-    ctx.moveTo(cx - 10, p.y + 4.5);
+    ctx.moveTo(cx - 8, p.y + 4.5);
     ctx.lineTo(cx, p.y - 1);
-    ctx.lineTo(cx + 10, p.y + 4.5);
+    ctx.lineTo(cx + 8, p.y + 4.5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -4717,9 +4863,9 @@ function mgRenderRules() {
   const g = minigame.activeGame;
   if (g === 'shaft') {
     el.innerHTML =
-      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右走，W/↑/空格 跳跃，S/↓ 加速下坠，P 暂停。</div>' +
-      '<div><b>踏板变化</b>：青石最稳；脆竹踩一下就断；疾风会把你往一边吹；青莲踩上去会弹高。每层有 20% 概率刷出 2 个台子，且台子会随时间越来越短（每秒缩 0.25%，最低至 30%）。</div>' +
-      '<div><b>灵气与箭矢</b>：每隔 3.5 秒随机出现一团缓缓直线游走（碰壁反弹）的绿色【灵气】，碰到吸收可加 5×时间倍率 积分；每隔 5 秒会从随机一行射出【箭矢】（速度和频率随时间加快，最高提速 200%），中箭会流血并降低 35% 移速与跳跃，持续 2 秒。</div>' +
+      '<div><b>怎么玩</b>：A/D 或 ←/→ 左右走，W/↑/空格 跳跃（在弹跳台上也可按跳跃键借力高跃），S/↓ 加速下坠，P 暂停。</div>' +
+      '<div><b>踏板变化</b>：青石最稳；脆竹踩一下就断；疾风会把你往一边吹；青莲踩上去会自动弹起（叠加跳跃键可跳得更高）。每层有 20% 概率刷出 2 个台子，且台子会随时间越来越短（每秒缩 0.35%，最低至 30%）。</div>' +
+      '<div><b>灵气与箭矢</b>：每隔 3.5 秒随机出现一团缓缓直线游走（碰壁反弹）的绿色【灵气】，碰到吸收可加 5×时间倍率 积分；每隔 5 秒会从左右边缘或左下/右下角对角射出【箭矢】（速度与频率随时间加快，最高提速 100%，达上限后每 35 秒额外多加 1 支箭），中箭会流血、被击退一段距离并降低 35% 移速与跳跃，持续 2 秒。</div>' +
       '<div><b>目标与结算</b>：别撞顶、别坠渊；活着每秒涨分，结束或失败后每 10 分换算 1 秒当前轻功修炼经验。</div>';
   } else if (g === 'waterfall') {
     el.innerHTML =
@@ -4729,8 +4875,8 @@ function mgRenderRules() {
       '<div><b>结算</b>：护体气力随时间消耗，需主动连撞破阵维系；气力耗尽结束，每 10 分换算 1 秒当前外功修炼经验。</div>';
   } else if (g === 'inkslash') {
     el.innerHTML =
-      '<div><b>怎么玩</b>：WASD 或方向键（也可在画布上按住拖动）走位，按<b>空格</b>（或 Shift / J）瞬步闪避（最多可积存 2 次，圆球下方显示能量条），靠近宗师会自动出剑砍他（每秒最多 3 刀），P 暂停。</div>' +
-      '<div><b>躲招与识破</b>：看到地面红区就赶紧躲开；用闪避贴着红招躲过去会触发【识破】，立刻回满闪避并在 2 秒内所有攻击多拿 50% 积分。共 4 点护体，被打中扣 1 点并断连击，<b>不能回血</b>，扣光就输。</div>' +
+      '<div><b>怎么玩</b>：WASD 或方向键（也可在画布上按住拖动）走位，按<b>空格</b>（或 Shift / J）或<b>双击屏幕/画布</b>朝该方向瞬步闪避（电脑与手机均适用，最多可积存 2 次，圆球下方显示能量条），靠近宗师会自动出剑砍他（每秒最多 3 刀），P 暂停。</div>' +
+      '<div><b>躲招与识破</b>：看到地面红区就赶紧躲开；在攻击命中瞬间闪避会触发【识破】（正常窗口 0.15 秒，短时间内连按第二次闪避窗口收紧至 0.10 秒），触发后立刻回满闪避并在 2 秒内所有攻击多拿 50% 积分。共 4 点护体，被打中扣 1 点并断连击，<b>不能回血</b>，扣光就输。</div>' +
       '<div><b>宗师变招</b>：初战即有突刺折返的【疾影折返刺】与破军突刺/横扫/重劈；随时间推移，宗师出招速度、范围与连击概率都会逐步提高（40 秒起解锁连锁追击，80 秒起概率使出三连击，150 秒起必定连击，200 秒起必定三连击）；60 秒后新增【八方米字斩】；90 秒后宗师会挥出扇形【裂空剑气】。</div>' +
       '<div><b>怎么拿高分</b>：平时贴身砍也能拿分，但只有破绽时的 35%；等宗师收招亮起金圈【破绽】时冲上去砍分最高，每抓到一轮破绽还会叠一层【连势】（每层多加 10% 积分，<b>不封顶</b>）。打满上方黄色进度条会让宗师【门户大开】愣住 2 秒，趁机猛砍拿大把积分。</div>' +
       '<div><b>结算</b>：结束或失败后，每 10 分换算 1 秒当前招式修炼经验。</div>';
@@ -5034,7 +5180,22 @@ function mgBindEvents() {
         }
         const ink = minigame.inkslash;
         if (!ink) return;
-        ink.pointerTarget = mgGetCanvasPoint(canvas, e);
+        const pt = mgGetCanvasPoint(canvas, e);
+        ink.pointerTarget = pt;
+        const nowTap = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const prevTapAt = Number(ink.lastTapAt) || 0;
+        const tapDist = Math.hypot(pt.x - (Number(ink.lastTapX) || 0), pt.y - (Number(ink.lastTapY) || 0));
+        if (prevTapAt > 0 && (nowTap - prevTapAt) <= 320 && tapDist <= 160) {
+          const ddx = pt.x - ink.player.x;
+          const ddy = pt.y - ink.player.y;
+          if (ddx * ddx + ddy * ddy > 16) mgDuelDash(ddx, ddy);
+          else mgDuelDash();
+          ink.lastTapAt = 0;
+        } else {
+          ink.lastTapAt = nowTap;
+          ink.lastTapX = pt.x;
+          ink.lastTapY = pt.y;
+        }
       } else if (minigame.activeGame === 'waterfall') {
         e.preventDefault();
         if (typeof canvas.setPointerCapture === 'function') {

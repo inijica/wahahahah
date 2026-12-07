@@ -286,7 +286,7 @@ function makeWhiteRobeEnemy(index) {
     atk: 0,
     speed: 0.65,
     con,
-    neiLi: s.neiLi * M,
+    neiLi: s.neiLi * M + 50,
     root: s.root * M,
     comp: s.comp * M,
     luck: s.luck * M,
@@ -379,10 +379,54 @@ function triggerWhiteRobeEvent(kind, applyFn) {
   });
 }
 
+/* 白衣怪人战中的【赵家村三杰】：基于切磋面板（含 player.npcLevels 成长）叠加三杰 buff */
+function makeWhiteRobeZhaoHero(npcId) {
+  if (typeof makeSparEnemy !== 'function') return null;
+  const hero = makeSparEnemy(npcId);
+  if (!hero) return null;
+  const M = typeof DREAM_THREE_HEROES_MULT === 'number' ? DREAM_THREE_HEROES_MULT : 5;
+  const E = (typeof DREAM_THREE_HEROES_EXTRA === 'object' && DREAM_THREE_HEROES_EXTRA)
+    ? DREAM_THREE_HEROES_EXTRA
+    : { accuracy: 0.30, evasion: 0.20, xushi: 20, mianmian: 20, shenning: 20 };
+
+  hero.con = (Number(hero.con) || 0) * M;
+  hero.maxHp = Math.round(80 + hero.con * 20);
+  hero.hp = hero.maxHp;
+  hero.speed = (Number(hero.speed) || 0) * M;
+  hero.neiLi = (Number(hero.neiLi) || 0) * M;
+  hero.fist = (Number(hero.fist) || 0) * M;
+  hero.blade = (Number(hero.blade) || 0) * M;
+  hero.sword = (Number(hero.sword) || 0) * M;
+  hero.changbing = (Number(hero.changbing) || 0) * M;
+  hero.qimen = (Number(hero.qimen) || 0) * M;
+  hero.hidden = (Number(hero.hidden) || 0) * M;
+  hero.medicine = (Number(hero.medicine) || 0) * M;
+
+  hero.accuracy = (Number(hero.accuracy) || 0) + (Number(E.accuracy) || 0);
+  hero.evasion = Math.max(0, (Number(hero.evasion) || 0) + (Number(E.evasion) || 0));
+  hero.root = (Number(hero.root) || 0) * M + (Number(E.mianmian) || 0) * 2;
+  hero.comp = (Number(hero.comp) || 0) * M + (Number(E.xushi) || 0) * 2;
+  const baseLuck = hero.luck != null
+    ? Number(hero.luck)
+    : (typeof NPC_DEFS !== 'undefined' && NPC_DEFS[npcId] ? Number(NPC_DEFS[npcId].luck) : 0);
+  hero.luck = (Number(baseLuck) || 0) * M + (Number(E.shenning) || 0) * 2;
+
+  if (hero.huomaiLayers) {
+    const st = typeof getNpcStats === 'function' ? getNpcStats(npcId) : null;
+    const huomaiLv = st && st.levels ? (Number(st.levels.huomai) || 0) : 0;
+    hero.huomaiRegenPerLayer = typeof getHuomaiRegenPerLayer === 'function'
+      ? getHuomaiRegenPerLayer(huomaiLv, hero.medicine)
+      : (Number(hero.medicine) || 0) / 50;
+  }
+  return hero;
+}
+
 function joinZhaojiaHeroes() {
   const heroes = ['zhaoTiezhu', 'zhaoShip', 'zhaoDaifu']
-    .map(makeDreamNpcEnemy)
+    .map(makeWhiteRobeZhaoHero)
     .filter(Boolean);
+  const baseIdx = Array.isArray(battle.allies) ? battle.allies.length : 0;
+  heroes.forEach((h, i) => { h.uid = 'ally-' + (baseIdx + i); });
   battle.allies.push(...sealFighters('ally', heroes));
   renderBattleStructure();
 }

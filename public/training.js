@@ -1,7 +1,7 @@
 /* 武功修炼（从 game.js 拆出，需在 game.js 之前加载） */
 const SKILL_REQUIREMENTS = {
   zhenshan: { '体魄': 10 },
-  jiusi: { '悟性': 4, '剑法': 7, '内力': 30 },
+  jiusi: { '悟性': 4, '剑法': 7, '内力': 25 },
   feishipo: { '暗器': 9 },
   paodingDao: { '刀法': 9, '悟性': 3 },
   taiyi: { '剑法': 120, '定力': 50, '悟性': 50, '内力': 3000 },
@@ -146,9 +146,9 @@ function getSkillTrainingEfficiency(skill) {
     const bondChar = ensureBondChar('xiaPuying');
     return base + 0.05 * (Number(bondChar.levels.qingyuan) || 0);
   }
-  /* 【庖丁】：庖丁刀法的修炼效率提升 庖丁等级 × 3% */
+  /* 【庖丁】：庖丁刀法的修炼效率提升 庖丁等级 × 1% */
   if (skill && skill.id === 'paodingDao') {
-    return base * (1 + getPaodingLevel() * 0.03);
+    return base * (1 + getPaodingLevel() * 0.01);
   }
   return base;
 }
