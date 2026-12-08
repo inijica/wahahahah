@@ -59,7 +59,7 @@
         <div class="attr-row">
           <div>
             <div class="attr-name">根骨</div>
-            <div class="attr-desc">提升外功、内功及部分技艺修炼速度，每点延绵不绝 +0.5</div>
+            <div class="attr-desc">提升外功、内功与农夫修炼速度，并提供延绵不绝</div>
           </div>
           <div class="attr-ctrl">
             <button data-attr="root" data-dir="-1">−</button>
@@ -70,7 +70,7 @@
         <div class="attr-row">
           <div>
             <div class="attr-name">悟性</div>
-            <div class="attr-desc">提升招式、轻功及部分技艺修炼速度，每点虚实莫测 +0.5</div>
+            <div class="attr-desc">提升招式、轻功与庖丁、丹生修炼速度，提供虚实莫测并加快见微知著钻研</div>
           </div>
           <div class="attr-ctrl">
             <button data-attr="comp" data-dir="-1">−</button>
@@ -81,7 +81,7 @@
         <div class="attr-row">
           <div>
             <div class="attr-name">定力</div>
-            <div class="attr-desc">提升内力获取速度及部分技艺修炼速度，每点神宁气静 +0.5</div>
+            <div class="attr-desc">提升内力获取与渔者修炼速度，提供神宁气静并提升钓鱼品质</div>
           </div>
           <div class="attr-ctrl">
             <button data-attr="luck" data-dir="-1">−</button>
@@ -322,11 +322,11 @@
           <div class="stat-line"><span class="name">姓名</span><b id="a-name">—</b></div>
           <div class="stat-line"><span class="name">性别</span><b id="a-gender">—</b></div>
           <div class="stat-line"><span class="name">字</span><b id="a-zi">—</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点提升3%外功、内功及部分技艺修炼速度，0.5点延绵不绝">根骨</span><b id="a-root">5</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点提升3%招式、轻功及部分技艺修炼速度，0.5点虚实莫测">悟性</span><b id="a-comp">5</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点提升2.5%内力获取速度及部分技艺修炼速度，0.5点神宁气静">定力</span><b id="a-luck">5</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点提升25生命上限，同时影响攻防伤害结算">体魄</span><b id="a-con">3</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="每点内力提供 0.5 点最终增伤与减伤，随时间自然增长；战斗中伤害在计算防御前额外乘以内力比值乘区（按(攻方内力+100)/(守方内力+100)，超出或低于100%的部分折半）">内力</span><b id="a-neili">0.000</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="提升外功、内功与农夫修炼速度，并提供延绵不绝">根骨</span><b id="a-root">5</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="提升招式、轻功与庖丁、丹生修炼速度，提供虚实莫测并加快见微知著钻研">悟性</span><b id="a-comp">5</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="提升内力获取与渔者修炼速度，提供神宁气静并提升钓鱼品质">定力</span><b id="a-luck">5</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="提升气血上限，同时参与战斗中的攻防伤害结算">体魄</span><b id="a-con">3</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="随时间自然增长，全面影响攻防基础伤害、内力比值增减伤与卸劲归元">内力</span><b id="a-neili">0.000</b></div>
 
           <div class="attr-subtitle">战 力</div>
           <div class="stat-line"><span class="name">气血上限</span><b id="a-hp">0</b></div>
@@ -335,13 +335,13 @@
           <div class="stat-line"><span class="name">内力增速</span><b id="a-neili-rate">0/分钟</b></div>
           <div class="stat-line"><span class="name">内力增伤</span><b id="a-neili-dmg">0</b></div>
           <div class="stat-line"><span class="name">内力减伤</span><b id="a-neili-dr">0</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="攻击命中判定：根据攻方命中值 H 与守方闪避值 E 计算修正比值 r' = (H+100)/(E+100)，r'≤0.5 必闪，r'≥2 必中，其间按 ((r'-0.5)/1.5)^0.8 计算命中率">命中率</span><b id="a-hit">90%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="敌方攻击时进行闪避判定：根据敌方命中值 H 与我方闪避值 E 计算修正比值 r' = (H+100)/(E+100)，E≥2H+100 时必定闪避">闪避率</span><b id="a-evade">10%</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方延绵不绝/敌方延绵不绝 − 55, 0, 100)%：触发后额外进行一次相同的行动，二次伤害为 25% × [1 + 0.5 × (我方/敌方 − 1)]">延绵不绝</span><b id="a-combo">0</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方虚实莫测/敌方虚实莫测 − 55, 0, 100)%：触发后本次攻击命中率提升 50% × [1 + 0.5 × (我方/敌方 − 1)]，超过必中线的溢出命中转化为增伤">虚实莫测</span><b id="a-crit">0</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="触发几率 = clamp(80 × 我方神宁气静/敌方神宁气静 − 55, 0, 100)%：触发后闪避率提升 30% × [1 + 0.5 × (我方/敌方 − 1)]，额外进行一次闪避判定">神宁气静</span><b id="a-shenning">0</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【最高武学数值/10】，触发几率 = clamp(80 × 我方一击制敌/敌方一击制敌 − 55, 0, 100)%：触发后本次攻击伤害提升 50% × [1 + 0.5 × (我方/敌方 − 1)]">一击制敌</span><b id="a-yiji">0</b></div>
-          <div class="stat-line"><span class="name tooltip" data-tip="基础值为【内力/100】，触发几率 = clamp(80 × 我方卸劲归元/敌方卸劲归元 − 55, 0, 100)%：触发后减免【内力 × (1 + 卸劲归元 / 100) / 2.5】点伤害">卸劲归元</span><b id="a-xiejin">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="影响攻击命中敌方的概率，与守方闪避率对抗结算">命中率</span><b id="a-hit">90%</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="影响闪避敌方攻击的概率，与攻方命中率对抗结算">闪避率</span><b id="a-evade">10%</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="与敌方延绵不绝对抗，触发后额外追加一次同招式连击">延绵不绝</span><b id="a-combo">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="与敌方虚实莫测对抗，触发后大幅提升本次命中率并将溢出命中转化为增伤">虚实莫测</span><b id="a-crit">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="与敌方神宁气静对抗，触发后提升闪避率并额外获得一次闪避判定">神宁气静</span><b id="a-shenning">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="由最高武学与武功提供，与敌方对抗触发后大幅提升本次攻击伤害">一击制敌</span><b id="a-yiji">0</b></div>
+          <div class="stat-line"><span class="name tooltip" data-tip="由内力与内功提供，受击时与敌方对抗触发后抵消大量伤害">卸劲归元</span><b id="a-xiejin">0</b></div>
           <div class="stat-line"><span class="name">行动速度</span><b id="a-speed">0.15</b></div>
           <div class="stat-line"><span class="name">夏扑萤羁绊</span><b id="a-bond">0</b></div>
 

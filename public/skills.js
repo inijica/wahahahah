@@ -658,7 +658,7 @@ function getEnemyMaxMartial(enemy) {
 }
 
 /* 统一每段基础伤害公式：
-   每段基础伤害 = max(0, (20 + (攻方内力 × 1.35 - 守方内力) × 0.5 + (攻方体魄 × 1.35 - 守方体魄 × (1 - 无视体魄防御比例)) × 1.5 + (攻方对应武学 × 1.35 - 守方最高武学 / 2) × 2.5) × 招式伤害倍率) + 每段末加值 */
+   每段基础伤害 = max(0, (20 + (攻方内力 × 1.25 - 守方内力 × 0.8) × 0.5 + (攻方体魄 × 1.25 - 守方体魄 × 0.8 × (1 - 无视体魄防御比例)) × 1.2 + (攻方对应武学 × 1.25 - 守方最高武学 / 2) × 2.5) × 招式伤害倍率) + 每段末加值 */
 function calcUnifiedPerSegBase({
   atkNeiLi = 0,
   defNeiLi = 0,
@@ -670,12 +670,13 @@ function calcUnifiedPerSegBase({
   ignoreConDefRatio = 0,
   flatPerHit = 0
 } = {}) {
-  const effAtkNeiLi = Math.max(0, Number(atkNeiLi) || 0) * 1.35;
-  const effAtkCon = (Number(atkCon) || 0) * 1.35;
-  const effAtkMartial = (Number(atkMartial) || 0) * 1.35;
-  const neiDiff = (effAtkNeiLi - Math.max(0, Number(defNeiLi) || 0)) * 0.5;
-  const effDefCon = (Number(defCon) || 0) * (1 - Math.min(1, Math.max(0, Number(ignoreConDefRatio) || 0)));
-  const conDiff = (effAtkCon - effDefCon) * 1.5;
+  const effAtkNeiLi = Math.max(0, Number(atkNeiLi) || 0) * 1.25;
+  const effDefNeiLi = Math.max(0, Number(defNeiLi) || 0) * 0.8;
+  const effAtkCon = (Number(atkCon) || 0) * 1.25;
+  const effAtkMartial = (Number(atkMartial) || 0) * 1.25;
+  const neiDiff = (effAtkNeiLi - effDefNeiLi) * 0.5;
+  const effDefCon = (Number(defCon) || 0) * 0.8 * (1 - Math.min(1, Math.max(0, Number(ignoreConDefRatio) || 0)));
+  const conDiff = (effAtkCon - effDefCon) * 1.2;
   const martialDiff = (effAtkMartial - (Number(defMaxMartial) || 0) / 2) * 2.5;
   const raw = 20 + neiDiff + conDiff + martialDiff;
   return Math.max(0, raw * Math.max(0, Number(multiplier) || 0)) + (Number(flatPerHit) || 0);

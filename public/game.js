@@ -4837,7 +4837,7 @@ function bondGuide(charId = selectedBondCharId) {
   }
   openBondModal({
     title: `指 点 武 功 · ${def.name}`,
-    desc: '重数提升 = 你的重数 ÷ 20（最低为 1），指点后不超过你重数的 80%，并额外获得 5 点羁绊。每次指点后有 1200 秒冷却。',
+    desc: '重数提升 = 1 + 你的重数 ÷ 20（向下取整），指点后不超过你重数的 80%，并额外获得 5 点羁绊。每次指点后有 1200 秒冷却。',
     bodyHtml: '<div class="bond-modal-list" id="bondGuideList"></div>',
     onMount: () => {
       const list = $('bondGuideList');
@@ -4845,7 +4845,7 @@ function bondGuide(charId = selectedBondCharId) {
       options.forEach(o => {
         const playerLv = Math.max(1, Number(o.mine.level) || 1);
         const cap = Math.floor(playerLv * 0.8);
-        const gain = Math.max(1, Math.floor(playerLv / 20));
+        const gain = 1 + Math.floor(playerLv / 20);
         const realGain = Math.max(0, Math.min(cap, o.bondLevel + gain) - o.bondLevel);
         list.appendChild(makeBondModalItem(
           o.id,
