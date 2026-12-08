@@ -7,7 +7,7 @@ const FISH_EFFECTS = {
   bailingyu: { stat: 'qinggongExp',  baseValue: 440.13, label: '轻功经验' },
   xishiban:  { stat: 'constitution', baseValue: 0.42,   label: '体魄' },
   hongwei:   { stat: 'neiLi',        baseValue: 1.08,   label: '内力' },
-  qingyu:    { stat: 'root',         baseValue: 0.05,   label: '根骨' }
+  qingyu:    { stat: 'root',         baseValue: 0.035,  label: '根骨' }
 };
 
 const VEG_EFFECTS = {

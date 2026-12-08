@@ -1883,6 +1883,7 @@ ${branchText}
         storyFlags.danshengUnlocked = true;
         storyFlags.xieXiaojuBondUnlocked = true;
         if (typeof ensureDanshengTechnique === 'function') ensureDanshengTechnique();
+        if (typeof unlockBondChar === 'function') unlockBondChar('xieXiaoju');
         if (typeof ensureAllBondChars === 'function') ensureAllBondChars();
         if (typeof updateCapitalNpcs === 'function') updateCapitalNpcs();
         if (typeof renderTechniques === 'function') renderTechniques();

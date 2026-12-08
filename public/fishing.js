@@ -135,12 +135,12 @@ function finishFishing(caughtAt) {
   const result = doFishingRoll();
   const oldLevel = getFishingLevel();
   if (result.type === 'empty') {
-    result.expGained = 10 * getFishingExpMultiplier();
+    result.expGained = 10 * 1.25 * getFishingExpMultiplier();
     addFishingExp(result.expGained);
   } else {
     const baseExp = { common: 16, rare: 37, epic: 100 }[result.category] || 12;
     const qEffect = Math.max(0, result.Q * 0.3);
-    result.expGained = (baseExp + qEffect * 0.75) * (1 + qEffect * 0.002) * (result.rewardCount || 1) * getFishingExpMultiplier();
+    result.expGained = (baseExp + qEffect * 0.75) * (1 + qEffect * 0.002) * 1.25 * (result.rewardCount || 1) * getFishingExpMultiplier();
     addFishingExp(result.expGained);
   }
   if (getFishingLevel() > oldLevel) result.levelUp = getFishingLevel();

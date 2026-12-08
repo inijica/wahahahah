@@ -2466,14 +2466,31 @@ function ensureBondChar(charId = 'xiaPuying') {
     const v = Number(b.martialGrowth[k]);
     b.martialGrowth[k] = Number.isFinite(v) && v > 0 ? v : 0;
   });
+  const isUnlocked = getUnlockedBondCharIds().includes(cid);
   const now = Date.now();
-  const cult = Number(b.lastCultAt);
-  if (!Number.isFinite(cult) || cult <= 0) b.lastCultAt = now;
-  const growAt = Number(b.lastGrowthAt);
-  if (!Number.isFinite(growAt) || growAt <= 0) b.lastGrowthAt = now;
-  const compBondAt = Number(b.lastCompanionBondAt);
-  if (!Number.isFinite(compBondAt) || compBondAt <= 0) b.lastCompanionBondAt = now;
+  if (!isUnlocked) {
+    b.lastCultAt = 0;
+    b.lastGrowthAt = 0;
+    b.lastCompanionBondAt = 0;
+  } else {
+    const cult = Number(b.lastCultAt);
+    if (!Number.isFinite(cult) || cult <= 0) b.lastCultAt = now;
+    const growAt = Number(b.lastGrowthAt);
+    if (!Number.isFinite(growAt) || growAt <= 0) b.lastGrowthAt = now;
+    const compBondAt = Number(b.lastCompanionBondAt);
+    if (!Number.isFinite(compBondAt) || compBondAt <= 0) b.lastCompanionBondAt = now;
+  }
   if (cid === 'xiaPuying') player.bond = b;
+  return b;
+}
+
+function unlockBondChar(charId) {
+  if (!isBondCharId(charId)) return null;
+  const b = ensureBondChar(charId);
+  const now = Date.now();
+  b.lastCultAt = now;
+  b.lastGrowthAt = now;
+  b.lastCompanionBondAt = now;
   return b;
 }
 
@@ -2503,8 +2520,10 @@ function getBondKnownSkillIds(charId = 'xiaPuying') {
 function resetBondChar() {
   const now = Date.now();
   player.bonds = {};
-  BOND_CHAR_ORDER.forEach(cid => {
+  const unlocked = getUnlockedBondCharIds();
+  unlocked.forEach(cid => {
     const def = BOND_CHARS[cid];
+    if (!def) return;
     player.bonds[cid] = {
       neiLi: 0,
       levels: Object.assign({}, def.defaultSkills),
@@ -5775,6 +5794,16 @@ function loadGame() {
       pruneIntelLogs(now);
     }
     renderIntel();
+    /* 清理旧存档中未解锁羁绊角色的遗留计时，避免后续入队瞬间补算多次修炼与成长 */
+    const unlockedOnLoad = getUnlockedBondCharIds();
+    Object.keys(player.bonds || {}).forEach(cid => {
+      if (unlockedOnLoad.includes(cid)) return;
+      const b = player.bonds[cid];
+      if (!b || typeof b !== 'object') return;
+      b.lastCultAt = 0;
+      b.lastGrowthAt = 0;
+      b.lastCompanionBondAt = 0;
+    });
     ensureAllBondChars();
     getActiveCompanionIds();
     const loadedPaint = ensurePaintingState();
@@ -5783,10 +5812,11 @@ function loadGame() {
     ensureStrategy();
     ensureBondStrategy();
 
-    /* 取消原本的离线结算：将羁绊修炼/成长/陪伴羁绊计时平移离线时长，避免重连后立刻补算离线期间的羁绊收益 */
+    /* 取消原本的离线结算：将已解锁羁绊角色的修炼/成长/陪伴羁绊计时平移离线时长，避免重连后立刻补算离线期间的羁绊收益 */
     if (pendingOffline && pendingOffline.ms > 0) {
       const now = Date.now();
-      Object.values(player.bonds || {}).forEach(b => {
+      unlockedOnLoad.forEach(cid => {
+        const b = (player.bonds || {})[cid];
         if (!b || typeof b !== 'object') return;
         ['lastCultAt', 'lastGrowthAt', 'lastCompanionBondAt'].forEach(k => {
           if (Number.isFinite(Number(b[k])) && b[k] > 0) {
