@@ -896,7 +896,7 @@ function resolveAllyDodge(attacker, target, opts) {
 }
 
 function checkBattleEnd() {
-  if (battle.over) return;
+  if (battle.over || !battle.enemies || !battle.enemies.length) return;
   for (const e of (battle.enemies || [])) {
     if (e && e.hp <= 0) tryTriggerFighterRevive(e);
   }
@@ -1035,16 +1035,16 @@ function doZhenshanAttack() {
   primary.memory['zhenshan'] = true;
 
   performWangbaStrike(stats, effectMultiplier, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performWangbaStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1065,16 +1065,16 @@ function doFeishipoAttack() {
   primary.memory['feishipo'] = true;
 
   performFeishipoStrike(stats, effectMultiplier, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performFeishipoStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1085,16 +1085,16 @@ function doJiusiAttack() {
   const stats = getJiusiStats(level);
 
   performJiusiStrike(stats, 1, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performJiusiStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1105,16 +1105,16 @@ function doPaodingDaoAttack() {
   const stats = getPaodingDaoStats(level);
 
   performPaodingDaoStrike(stats, 1, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performPaodingDaoStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1125,16 +1125,16 @@ function doTaiyiAttack() {
   const stats = getTaiyiStats(level);
 
   performTaiyiStrike(stats, 1, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performTaiyiStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1145,16 +1145,16 @@ function doShanjunAttack() {
   const stats = getShanjunStats(level);
 
   performShanjunStrike(stats, 1, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performShanjunStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1165,16 +1165,16 @@ function doFangtianAttack() {
   const stats = getFangtianStats(level);
 
   performFangtianStrike(stats, 1, 1, primary);
-  if (battle.over) return;
+  if (battle.over || !battle.enemies.length) return;
 
   const mianmianCount = rollMianmianCount(getPlayerMianmianRateForEnemy(primary));
   for (let c = 0; c < mianmianCount; c++) {
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
     const t = pickWeightedTarget((battle.enemies || []).filter(f => f && f.hp > 0));
     if (!t) return;
     addLog('【延绵不绝】你气机未断，招式连绵再起！', 'crit');
     performFangtianStrike(stats, 1, getPlayerMianmianScaleForEnemy(t), t);
-    if (battle.over) return;
+    if (battle.over || !battle.enemies.length) return;
   }
 }
 
@@ -1439,7 +1439,7 @@ function performStrike(opts) {
   let anyYijiTriggered = false;
   let lastYijiMult = 1;
 
-  while (segmentQueue.length > 0 && !battle.over && (!pf || pf.hp > 0)) {
+  while (segmentQueue.length > 0 && !battle.over && battle.enemies.length > 0 && (!pf || pf.hp > 0)) {
     const alive = (battle.enemies || []).filter(f => f && f.hp > 0);
     if (!alive.length) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
@@ -1634,8 +1634,8 @@ function performStrike(opts) {
     if (e.hp <= 0) cur = null;
   }
 
-  if (totalHitSegments <= 0) {
-    return { hitSegments: 0, missSegments: totalMissSegments };
+  if (battle.over || !battle.enemies.length || totalHitSegments <= 0) {
+    return { hitSegments: totalHitSegments, missSegments: totalMissSegments };
   }
 
   const totalDamage = Math.round(totalAppliedDamage * 10) / 10;
@@ -2471,7 +2471,7 @@ function doCompanionAction(f, followUpSkillId = '') {
   let lastHitTarget = null;
   let anyYijiTriggered = false;
 
-  while (segmentQueue.length > 0 && !battle.over && f.hp > 0) {
+  while (segmentQueue.length > 0 && !battle.over && battle.enemies.length > 0 && f.hp > 0) {
     const alive = (battle.enemies || []).filter(x => x && x.hp > 0);
     if (!alive.length) break;
     if (!cur || cur.hp <= 0) cur = pickWeightedTarget(alive);
@@ -2606,7 +2606,7 @@ function doCompanionAction(f, followUpSkillId = '') {
   }
 
   /* 500 羁绊效果：夏扑萤每次行动后立刻进行一次飞石破攻击 */
-  if (!followUpSkillId && !battle.over && f.hp > 0 && f.id === 'xiaPuying' &&
+  if (!followUpSkillId && !battle.over && battle.enemies.length > 0 && f.hp > 0 && f.id === 'xiaPuying' &&
       getBondValue('xiaPuying') >= 500 && (battle.enemies || []).some(x => x && x.hp > 0)) {
     addLog(`【心有灵犀】${f.name}顺势再发一记【飞石破】！`, 'crit');
     doCompanionAction(f, 'feishipo');
@@ -2614,23 +2614,24 @@ function doCompanionAction(f, followUpSkillId = '') {
 }
 
 function doFighterAction(f) {
-  if (!f || f.hp <= 0 || battle.over) return;
+  if (!f || f.hp <= 0 || battle.over || !battle.enemies || !battle.enemies.length) return;
   if (f.side === 'ally') {
     if (f.isPlayer) doPlayerAttack();
     else doCompanionAction(f);
   } else {
     doEnemyAttack(f);
     /* 入梦特殊机制：任意一人行动时，其余同伴连携进攻（由 dream.js 实现） */
-    if (!battle.over && battle.dreamId && typeof dreamChainAttackAfter === 'function') {
+    if (!battle.over && battle.enemies.length > 0 && battle.dreamId && typeof dreamChainAttackAfter === 'function') {
       dreamChainAttackAfter(f);
     }
   }
-  if (!battle.over) checkBattleEnd();
+  if (!battle.over && battle.enemies.length > 0) checkBattleEnd();
   /* 李乾元切磋的战斗事件：每次行动结算后检查触发条件 */
-  if (!battle.over && typeof checkBattleEventTriggers === 'function') checkBattleEventTriggers(f);
+  if (!battle.over && battle.enemies.length > 0 && typeof checkBattleEventTriggers === 'function') checkBattleEventTriggers(f);
 }
 
 function winBattle() {
+  if (!battle.enemies || !battle.enemies.length) return;
   battle.over = true;
   const pf = playerFighter();
   if (pf) pf.hp = Math.max(1, pf.hp);
@@ -2641,15 +2642,16 @@ function winBattle() {
   const first = battle.enemies[0] || {};
   const npcId = battle.sparNpcId || first.npcId;
   const wuguanKind = battle.wuguanKind;
+  const isStoryBattle = !!battle.storyBattleId;
   if (wuguanKind && typeof handleWuguanBattleEnd === 'function') {
     handleWuguanBattleEnd(wuguanKind, 'win');
     battle.wuguanKind = '';
   } else if (battle.dreamId) {
     if (typeof handleDreamWin === 'function') handleDreamWin(battle.dreamId);
     battle.dreamId = '';
-  } else if (typeof isBondCharId === 'function' ? isBondCharId(npcId) : npcId === BOND_SPAR_ID) {
+  } else if (!isStoryBattle && (typeof isBondCharId === 'function' ? isBondCharId(npcId) : npcId === BOND_SPAR_ID)) {
     handleBondSparWin(npcId);
-  } else if (npcId) {
+  } else if (!isStoryBattle && npcId) {
     handleSparWin(npcId);
   }
   battleRunning = false;
@@ -2658,7 +2660,7 @@ function winBattle() {
   if (typeof restorePreBattleAction === 'function') restorePreBattleAction();
   updateBattleUI();
   saveGame();
-  if (!isBattleTabVisible() && !wuguanKind) showToast(`切磋胜利，击败了${names}`);
+  if (!isBattleTabVisible() && !wuguanKind && !isStoryBattle) showToast(`切磋胜利，击败了${names}`);
   if (battle.storyBattleId && typeof handleStoryBattleEnd === 'function') {
     handleStoryBattleEnd('win');
   }
