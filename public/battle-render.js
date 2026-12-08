@@ -93,6 +93,10 @@ function fighterTraitsText(f) {
   if (f.unstableCorpse) {
     traits.push('【不稳定尸人】每秒回血 100 · 减伤 +100 · 30%概率改攻随机友军');
   }
+  if (Number(f.qingnangLevel) >= 10) {
+    const sec = Number(f.qingnangLevel) >= 70 ? 3 : 5;
+    traits.push(`【悬壶】每 ${sec} 秒为全场友方施展金针渡穴`);
+  }
   if (Array.isArray(f.traits) && f.traits.length) {
     f.traits.forEach(t => { if (t) traits.push(String(t)); });
   }
@@ -127,6 +131,9 @@ function fighterStateNotes(f) {
   const notes = [];
   if (f.huomaiLayers !== undefined && Number(f.huomaiLayers) > 0) {
     notes.push(`活脉 ${f.huomaiLayers} 层`);
+  }
+  if (f.ningmaiLayers !== undefined && Number(f.ningmaiLayers) > 0) {
+    notes.push(`凝脉 ${f.ningmaiLayers} 层（内力 +${f.ningmaiLayers * 3}%）`);
   }
   if (f.hanShiLayers !== undefined && Number(f.hanShiLayers) > 0) {
     notes.push(`撼山势 ${f.hanShiLayers} 层`);

@@ -84,7 +84,7 @@ const NPC_DEFS = {
     noGrowth: false, sparExp: 1650,
     skills: [
       { id: 'jiemai',  name: '截脉指',     level: 10, stat: 'fist',   per: 3, note: '伤害次数2，伤害倍率0.15，拳掌属性；每重拳掌+3，命中后附加【截脉】，每层降低0.01行动速度，每3秒消退一层' },
-      { id: 'huomai',  name: '活脉养络法', level: 15, stat: 'neiLi',  per: 3, note: '每重内力+3；战斗中每5秒获得一层【活脉】，每层提供医术/50的每秒生命恢复' }
+      { id: 'huomai',  name: '活脉养络法', level: 15, stat: 'neiLi',  per: 3, note: '每重内力+3；战斗中每5秒获得一层【活脉】，每层提供医术/50的每秒气血恢复' }
     ],
     techniques: ['金针渡穴（特技）'],
     attack: { name: '截脉指', multiplier: 0.15, hits: 2, stat: 'fist' },

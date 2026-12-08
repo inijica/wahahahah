@@ -422,7 +422,7 @@ const DREAM_CHALLENGES = [
       { label: '根骨 +7', apply() { player.root = (Number(player.root) || 0) + 7; } },
       { label: '悟性 +3', apply() { player.comp = (Number(player.comp) || 0) + 3; } },
       { label: '定力 +3', apply() { player.luck = (Number(player.luck) || 0) + 3; } },
-      { label: '每秒生命恢复 +100', apply() { player.bonusHpRegen = (Number(player.bonusHpRegen) || 0) + 100; } },
+      { label: '每秒气血恢复 +100', apply() { player.bonusHpRegen = (Number(player.bonusHpRegen) || 0) + 100; } },
       { label: '伤害减免 +200', apply() { player.bonusDR = (Number(player.bonusDR) || 0) + 200; } },
       {
         label: '全部武学属性 +30',

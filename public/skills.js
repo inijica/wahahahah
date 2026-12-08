@@ -108,9 +108,10 @@ function getTotalRoot() {
   const feijiangRoot = typeof getFeijiangRootBonus === 'function' ? getFeijiangRootBonus() : 0;
   const hulaoRoot = typeof getHulaoRootBonus === 'function' ? getHulaoRootBonus() : 0;
   const longjinRoot = typeof getLongjinRootBonus === 'function' ? getLongjinRootBonus() : 0;
+  const qingnangRoot = typeof getQingnangRootBonus === 'function' ? getQingnangRootBonus() : 0;
   const compBonus = typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('root') : 0;
   return player.root + getWangbaRootBonus(getWangbaLevel()) + getQiangshenRootBonus(getQiangshenLevel()) +
-    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot + yinjianRoot + feijiangRoot + hulaoRoot + longjinRoot + compBonus;
+    getFeishipoRootBonus() + getHuomaiRootBonus() + farmerRoot + yinjianRoot + feijiangRoot + hulaoRoot + longjinRoot + qingnangRoot + compBonus;
 }
 
 function getFistBonus() {
@@ -822,7 +823,8 @@ function getTotalCon() {
 function getHpRegen() {
   const level = getQiangshenLevel();
   const yinjianRegen = typeof getYinjianHpRegenBonus === 'function' ? getYinjianHpRegenBonus() : 0;
-  let regen = (Number(player.bonusHpRegen) || 0) + yinjianRegen + getHulaoHpRegenBonus();
+  const qingnangRegen = typeof getQingnangHpRegenBonus === 'function' ? getQingnangHpRegenBonus() : 0;
+  let regen = (Number(player.bonusHpRegen) || 0) + yinjianRegen + qingnangRegen + getHulaoHpRegenBonus();
   if (level >= 10) regen += 10;
   if (level >= 30) regen += 50;
   return regen;
@@ -1096,7 +1098,8 @@ function getXushiAccBonus(enemyValue = 0, myPoints = getXushiPoints()) {
 function getShenningPoints() {
   const yinjianShenning = typeof getYinjianShenningBonus === 'function' ? getYinjianShenningBonus() : 0;
   const danshengShenning = typeof getDanshengShenningBonus === 'function' ? getDanshengShenningBonus() : 0;
-  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning + danshengShenning);
+  const qingnangShenning = typeof getQingnangShenningBonus === 'function' ? getQingnangShenningBonus() : 0;
+  return Math.max(0, getTotalLuck() * 0.5 + getJiusiShenningBonus() + yinjianShenning + danshengShenning + qingnangShenning);
 }
 function getShenningRate(enemyValue = 0, myPoints = getShenningPoints()) {
   return calcFiveSkillRate(myPoints, enemyValue);
@@ -1122,13 +1125,14 @@ function getYijiBonusMult(points = getYijiPoints(), enemyValue = 0) {
 function getXiejinPoints() {
   const yuxuXiejin = typeof getYuxuXiejinBonus === 'function' ? getYuxuXiejinBonus() : 0;
   const feijiangXiejin = typeof getFeijiangXiejinBonus === 'function' ? getFeijiangXiejinBonus() : 0;
-  return Math.max(0, getTotalNeiLi() / 100 + yuxuXiejin + feijiangXiejin);
+  const qingnangXiejin = typeof getQingnangXiejinBonus === 'function' ? getQingnangXiejinBonus() : 0;
+  return Math.max(0, getTotalNeiLi() / 100 + yuxuXiejin + feijiangXiejin + qingnangXiejin);
 }
 function getXiejinRate(enemyValue = 0, myPoints = getXiejinPoints()) {
   return calcFiveSkillRate(myPoints, enemyValue);
 }
 function getXiejinReduce(neiLi = getTotalNeiLi(), xiejinPoints = getXiejinPoints()) {
-  return (Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 100)) / 2.5;
+  return (Math.max(0, Number(neiLi) || 0) * (1 + Math.max(0, Number(xiejinPoints) || 0) / 100)) / 3.5;
 }
 
 const MARTIAL_KEYS = ['fist', 'blade', 'sword', 'changbing', 'qimen', 'hidden'];

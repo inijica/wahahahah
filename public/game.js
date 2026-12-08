@@ -92,6 +92,7 @@ const player = {
   bondGuXianchan: 0,
   bondLongZhen: 0,
   bondXieXiaoju: 0,
+  bondHuangfuQingyue: 0,
   companionId: 'xiaPuying',
   companionIds: ['xiaPuying'],
   bond: { neiLi: 0, levels: { qingyuan: 12, feishipo: 10, tanafa: 10 }, lastCultAt: 0 },
@@ -182,7 +183,8 @@ function getFishingLuckBonus(level = getFishingLevel()) {
   return bonus;
 }
 function getTotalLuck() {
-  return (Number(player.luck) || 0) + getFishingLuckBonus() + getDanshengLuckBonus() +
+  const qingnangLuck = typeof getQingnangLuckBonus === 'function' ? getQingnangLuckBonus() : 0;
+  return (Number(player.luck) || 0) + getFishingLuckBonus() + getDanshengLuckBonus() + qingnangLuck +
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('luck') : 0);
 }
 
@@ -897,6 +899,11 @@ function updateCapitalNpcs() {
   if (fnlEl) fnlEl.style.display = (showDistricts && !storyFlags.tianjieFengnianlouDone) ? '' : 'none';
   const tianjieXieEl = $('npcTianjieXieXiaoju');
   if (tianjieXieEl) tianjieXieEl.style.display = (showDistricts && storyFlags.capitalPeiXieTalkDone) ? '' : 'none';
+
+  const slums = $('capitalSlums');
+  if (slums) slums.style.display = showDistricts ? '' : 'none';
+  const anmintangEl = $('npcAnmintang');
+  if (anmintangEl) anmintangEl.style.display = showDistricts ? '' : 'none';
 }
 
 function renderMainTab() {
@@ -942,6 +949,7 @@ $('storyContinueBtn').addEventListener('click', () => {
 });
 
 let currentDialogNode = null;
+let currentDialogOptions = [];
 let waitClickActive = false;
 
 const storyFlags = {
@@ -1003,7 +1011,10 @@ const storyFlags = {
   farewellShutong: false,
   farewellShutongExtort: false,
   carriagePeiAboutBond: false,
-  carriagePeiLotusBond: false
+  carriagePeiLotusBond: false,
+  anmintangIntroDone: false,
+  anmintangJokeDone: false,
+  qingnangObtained: false
 };
 
 let pendingLuoyingHint = false;
@@ -1207,7 +1218,9 @@ function showDialogNode(id) {
   renderMainTab();
   $('dialogSpeaker').textContent = node.speaker || '夏 扑 萤';
 
-  const allOptions = Array.isArray(node.options) ? node.options : [];
+  const rawOptions = typeof node.options === 'function' ? node.options() : node.options;
+  const allOptions = Array.isArray(rawOptions) ? rawOptions : [];
+  currentDialogOptions = allOptions;
   const visibleOptions = allOptions
     .map((o, idx) => ({ o, idx }))
     .filter(({ o }) => typeof o.hide !== 'function' || !o.hide());
@@ -1415,7 +1428,7 @@ $('dialogOptions').addEventListener('click', (e) => {
   }
   const node = dialogTree[currentDialogNode];
   if (!node) return;
-  const opt = node.options[Number(btn.dataset.idx)];
+  const opt = currentDialogOptions[Number(btn.dataset.idx)];
   if (!opt) return;
   if (dialogTimer) { clearInterval(dialogTimer); dialogTimer = null; }
   if (typeof opt.onSelect === 'function') opt.onSelect();
@@ -1427,6 +1440,8 @@ $('dialogOptions').addEventListener('click', (e) => {
   if (opt.action === 'xieXiaojuPreemptBattle') { startXieXiaojuBattle(true); return; }
   if (opt.action === 'teachMedicine') { startMedicineLesson(); return; }
   if (opt.action === 'teachMartial') { startLiQianyuanLesson(); return; }
+  if (opt.action === 'anmintangHelp') { startAnmintangHelp(); return; }
+  if (opt.action === 'anmintangAnswer') { handleAnmintangAnswer(opt.choiceIndex); return; }
   if (opt.action === 'xieLearnPaint') {
     if (!storyFlags.danshengUnlocked) showDialogNode('xieLearnPaint1');
     else startXiePaintLesson();
@@ -1446,7 +1461,8 @@ $('dialogView').addEventListener('click', (e) => {
     if (node.battleOnNext === 'whiteRobe') { startWhiteRobeStoryBattle(); return; }
     if (node.battleOnNext === 'xieXiaoju') { startXieXiaojuBattle(false); return; }
     if (node.battleOnNext === 'daoMiaomiao') { startWestAlleyStoryBattle('daoMiaomiao'); return; }
-    if (node.nextOnClick) { showDialogNode(node.nextOnClick); return; }
+    const nextClick = typeof node.nextOnClick === 'function' ? node.nextOnClick() : node.nextOnClick;
+    if (nextClick) { showDialogNode(nextClick); return; }
     if (typeof node.onEnd === 'function') node.onEnd();
     showDialogNode('end');
   }
@@ -1680,6 +1696,292 @@ if (npcTianjieXieXiaojuEl) {
   npcTianjieXieXiaojuEl.addEventListener('click', () => {
     if (!storyFlags.arrivedCapital || !storyFlags.capitalPeiTalkDone || !storyFlags.capitalPeiXieTalkDone) return;
     showDialogNode('tianjieXieXiaojuMenu');
+  });
+}
+
+/* ================= 京城贫民区 · 安民堂义诊（皇甫青樾） ================= */
+const ANMINTANG_HELP_CD_MS = 20 * 60 * 1000;
+const ANMINTANG_PATIENTS = [
+  {
+    patient: '城南脚夫',
+    symptom: '一位挑夫扶着腰一瘸一拐地挪进院来，愁眉苦脸道：“大夫，小人前几日冒雨替粮行扛米，回来后这两条腿便酸沉得像灌了铅，一到阴雨天膝盖更是冷痛难忍，热敷着才稍稍舒坦些……”',
+    options: [
+      { label: '煎服温经散寒、祛湿通络的汤药，并配合艾灸热敷患处', correct: true },
+      { label: '敷贴大寒清热的冰片膏药，再喝两碗绿豆凉茶', correct: false },
+      { label: '立刻施以猛烈放血之法，泄去下肢实火', correct: false }
+    ],
+    correctFeedback: '“寒湿痹痛当以温通散邪为先，少侠切中要害，这法子再稳妥不过了！”',
+    correction: '“先别急，这位大哥是冒雨涉湿落下的寒湿痹症，畏冷喜温，若是用大寒之物反而闭阻经络。应当【煎服温经散寒、祛湿通络的汤药，并配合艾灸热敷患处】才对，你再试试吧。”'
+  },
+  {
+    patient: '老炭翁',
+    symptom: '一名须发皆白的老翁咳得满面通红，喘匀了气才沙哑道：“老汉在窑口烧了半辈子炭，入秋以来嗓子干痒得像塞了团干草，整宿整宿地干咳无痰，夜里还总觉得手心发烫、口干舌燥……”',
+    options: [
+      { label: '开润肺滋阴、生津止咳之方，嘱其暂避烟尘、多饮梨汁', correct: true },
+      { label: '灌服大剂量发汗解表的辛辣姜汤，逼出风寒', correct: false },
+      { label: '每日吞服温补燥热的附子肉桂丸，以固肾阳', correct: false }
+    ],
+    correctFeedback: '“肺燥阴虚最忌辛温燥烈，润肺生津正是对症之举，少侠好眼力！”',
+    correction: '“老伯长年受炭火烟尘熏灼，又值秋燥，脉细而数，正是肺阴亏虚之象，切忌辛辣温燥。应当【开润肺滋阴、生津止咳之方，嘱其暂避烟尘、多饮梨汁】，重新选一次吧。”'
+  },
+  {
+    patient: '绣坊寡妇',
+    symptom: '一位眼圈乌青的妇人轻声叹息：“民妇为了供儿子读书，日夜在灯下赶绣活。近月来一合眼便心悸多梦，稍有动静就惊醒，白日里头晕乏力、茶饭不思，照镜子见嘴唇都白得没了血色……”',
+    options: [
+      { label: '以补益心脾、养血安神之药调理，嘱其暂歇夜工、早卧养神', correct: true },
+      { label: '施重剂通便泻下之药，荡涤胸中积热', correct: false },
+      { label: '令其日夜饮浓茶提神，以防白日昏沉', correct: false }
+    ],
+    correctFeedback: '“思虑劳神暗耗心血，补益心脾再配以静养，正是治本之策。”',
+    correction: '“大嫂劳思过度、暗耗心血，已成心脾两虚之证，哪经得起攻伐泻下或浓茶耗神？应当【以补益心脾、养血安神之药调理，嘱其暂歇夜工、早卧养神】，你再来一次。”'
+  },
+  {
+    patient: '挑水少年',
+    symptom: '一名满头大汗的瘦弱少年摇摇晃晃地扶住门框：“大夫……我顶着烈日挑了半天水，方才忽然天旋地转、恶心想吐，浑身滚烫得厉害，口渴得紧却连咽口唾沫都没力气……”',
+    options: [
+      { label: '先扶至阴凉处解衣散热，喂服清暑益气汤并少量多次饮淡盐水', correct: true },
+      { label: '盖上厚棉被闷出大汗，以求汗透邪解', correct: false },
+      { label: '趁热灌下一大碗滚烫的羊肉胡椒汤补气', correct: false }
+    ],
+    correctFeedback: '“处置得既快又稳，清暑生津兼补盐水，他很快就能缓过劲来！”',
+    correction: '“哎呀，这小兄弟分明是烈日劳作所致的暑热伤津，若再闷汗温补怕是要昏厥过去！应当【先扶至阴凉处解衣散热，喂服清暑益气汤并少量多次饮淡盐水】，换这个吧。”'
+  },
+  {
+    patient: '码头苦力',
+    symptom: '一名精壮汉子捂着青紫高肿的右肩咧嘴吸气：“昨儿在河运码头卸货，一箱青砖没稳住砸在了肩头。摸着骨头倒没断，只是肿得老高、一碰就钻心地疼，整条胳膊都抬不起来……”',
+    options: [
+      { label: '先冷敷镇痛止肿，再外敷活血化瘀膏并配服行气散瘀药', correct: true },
+      { label: '用力反复揉按肿块，硬生生把淤青揉散', correct: false },
+      { label: '用滚烫的热水直接冲淋患处，越烫越见效', correct: false }
+    ],
+    correctFeedback: '“新伤切忌蛮揉热烫，先冷敷止渗再行气化瘀，少侠果然懂行！”',
+    correction: '“刚砸伤不久，脉络尚在渗血肿胀，胡乱重揉或热水烫洗只会加重内出血。应当【先冷敷镇痛止肿，再外敷活血化瘀膏并配服行气散瘀药】，你再选一次。”'
+  },
+  {
+    patient: '落魄书生',
+    symptom: '一位穿着洗得发白青衫的书生紧锁眉头，按着肋下低声道：“在下今春落第，心中郁结难平。近来每逢烦闷便觉两肋胀痛、胃脘堵闷，时常长吁短叹，饭吃不下两口就泛酸嗳气……”',
+    options: [
+      { label: '开疏肝理气、和胃降逆之方，并宽慰开导令其舒展心怀', correct: true },
+      { label: '投以大补气血的参茸峻剂，强行补足元气', correct: false },
+      { label: '令其禁食三日，只饮凉井水以压胃火', correct: false }
+    ],
+    correctFeedback: '“心病还须心药医，疏肝和胃兼以开导，这位兄台听完眉宇都舒展了不少呢。”',
+    correction: '“这位公子是情志不遂、肝气犯胃，气机郁滞不通，峻补则愈滞、饮凉则愈凝。应当【开疏肝理气、和胃降逆之方，并宽慰开导令其舒展心怀】，选这个吧。”'
+  },
+  {
+    patient: '染坊妇人',
+    symptom: '一位双袖挽起的中年妇人露出遍布红疹水疱的小臂，焦急道：“我在染坊浸了十来年靛青，这阵子两条手臂起了大片红疹，破皮渗着黄水，痒得钻心挠肺，夜里常不知不觉抓得血肉模糊……”',
+    options: [
+      { label: '以清热利湿、解毒止痒药汁外洗，配服除湿汤并嘱其暂避染液', correct: true },
+      { label: '涂抹烈酒与辣椒末刺激创面，以毒攻毒', correct: false },
+      { label: '用油脂厚厚的猪油糊死患处，隔绝空气', correct: false }
+    ],
+    correctFeedback: '“外洗清湿毒，内服除湿热，再断其病源，这方子开得滴水不漏。”',
+    correction: '“浸染湿毒外发肌肤，最怕辛辣刺激或油腻闷盖，否则溃烂更甚。应当【以清热利湿、解毒止痒药汁外洗，配服除湿汤并嘱其暂避染液】，再试一次吧。”'
+  },
+  {
+    patient: '茶摊老妪',
+    symptom: '一位瘦小的老太太捂着小腹，声音发虚：“老身昨晚舍不得扔剩凉粥，就着几口腌菜吃了，结果半夜起肚子绞痛得厉害，跑了七八趟茅房，如今手脚冰凉、一点力气也提不起来……”',
+    options: [
+      { label: '温中散寒、健脾止泻，予暖腹姜枣米汤并嘱其忌食生冷', correct: true },
+      { label: '服下苦寒攻下的黄连大黄丸，强行清肠', correct: false },
+      { label: '多吃些生梨与冷瓜，以补回流失的水分', correct: false }
+    ],
+    correctFeedback: '“寒邪直中脾胃，温中止泻再以姜枣米汤护胃气，老人家喝完定能安稳许多。”',
+    correction: '“老人家本就脾胃偏弱，贪食冷粥伤了中阳，再用苦寒生冷只会雪上加霜。应当【温中散寒、健脾止泻，予暖腹姜枣米汤并嘱其忌食生冷】，选这个才对。”'
+  },
+  {
+    patient: '铁铺学徒',
+    symptom: '一名脸蛋黑乎乎的小学徒举着通红起泡的手背直抽气：“师傅打铁时火星溅到炭盆边，我一时没留神手背挨了滚烫的铁钳，皮没破但起了好几个水泡，火辣辣地疼得受不了！”',
+    options: [
+      { label: '先用洁净凉水持续冲淋降温，再轻涂清凉生肌烫伤膏并保护水泡', correct: true },
+      { label: '立刻用针把所有水泡刺破撕皮，再撒上一把草木灰', correct: false },
+      { label: '抹上厚厚一层酱油和面粉，把热气封在里头', correct: false }
+    ],
+    correctFeedback: '“没错！先降温泄热、护住创面不染浊物，才不会留下恶疤。”',
+    correction: '“可千万别乱撒草木灰或抹酱油，极易染毒化脓！水泡完好时也不必急着撕皮。应当【先用洁净凉水持续冲淋降温，再轻涂清凉生肌烫伤膏并保护水泡】，你再选一次。”'
+  },
+  {
+    patient: '街角补鞋匠',
+    symptom: '一位常年低头补鞋的老师傅歪着脖子走进来，苦笑道：“小老儿整日佝着背纳鞋底，昨夜贪凉没关窗，今早醒来这脖子便僵得转不动分毫，稍一偏头就牵得肩背一阵剧痛……”',
+    options: [
+      { label: '热敷颈肩松解筋脉，辅以轻柔推拿舒筋活络并嘱其避风保暖', correct: true },
+      { label: '双手扳住头颅猛力左右一拧，强行把筋掰正', correct: false },
+      { label: '用寒冰块紧贴脖颈，冻麻痛处便好', correct: false }
+    ],
+    correctFeedback: '“温敷松筋再循经轻揉，既安全又见效，老师傅这下松快多啦！”',
+    correction: '“受风落枕筋脉拘急，哪能胡乱猛拧或再敷寒冰？当心伤着颈椎！应当【热敷颈肩松解筋脉，辅以轻柔推拿舒筋活络并嘱其避风保暖】，换这个吧。”'
+  },
+  {
+    patient: '采药童子',
+    symptom: '一个背着竹篓的半大小子捂着喉咙直摆手，含糊着哭腔道：“大夫救命……俺在城外荒坡认错了草药，啃了一小口带泥的生块茎，嘴里立时又麻又辣，喉咙发紧咽不下口水，差点喘不上气来……”',
+    options: [
+      { label: '即刻以鲜生姜汁频频含漱并煎服生姜甘草汤解毒，观察呼吸', correct: true },
+      { label: '让其喝下两碗浓醋，指望酸味压住麻感', correct: false },
+      { label: '再嚼几片生南星以同类药性中和毒性', correct: false }
+    ],
+    correctFeedback: '“生姜正克生半夏之毒！少侠连药性相畏都了然于胸，真叫青樾佩服！”',
+    correction: '“这孩子怕是误尝了生半夏，生南星毒性更烈万万不可！生姜素为半夏之克星，应当【即刻以鲜生姜汁频频含漱并煎服生姜甘草汤解毒，观察呼吸】，快选这个吧。”'
+  },
+  {
+    patient: '流浪杂耍汉',
+    symptom: '一名衣衫褴褛的汉子咬着牙，指着小腿上一道生锈铁钉划出的发黑伤口道：“前日在破庙练把式，不小心被锈铁钉扎了脚脖子。没当回事，谁料今儿伤口又红又肿，人一阵阵发冷打颤，连牙关都有些发紧……”',
+    options: [
+      { label: '彻底清创排脓消毒，内服解毒祛风镇痉汤药并严密留观', correct: true },
+      { label: '只用脏布紧紧勒住伤口，叫他回家蒙头大睡一觉', correct: false },
+      { label: '敷些泥巴止血，再饮半斤烈酒发散寒气', correct: false }
+    ],
+    correctFeedback: '“亏得少侠识得金疮破风之险，清创祛风刻不容缓，险些酿成大祸！”',
+    correction: '“锈铁入肉又见恶寒牙关发紧，这是极为凶险的破伤风之兆，绝不可敷泥草草了事！应当【彻底清创排脓消毒，内服解毒祛风镇痉汤药并严密留观】，快重新选吧。”'
+  }
+];
+
+let anmintangHelpState = null;
+
+function getAnmintangHelpCdLeft() {
+  return typeof getTeachCdLeft === 'function' ? getTeachCdLeft('anmintangHelp') : 0;
+}
+
+function fmtAnmintangCd(ms) {
+  const sec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}分${String(s).padStart(2, '0')}秒` : `${s}秒`;
+}
+
+function getAnmintangCurrentPatient() {
+  if (!anmintangHelpState || !Array.isArray(anmintangHelpState.queue)) return null;
+  return anmintangHelpState.queue[anmintangHelpState.index] || null;
+}
+
+function startAnmintangHelp() {
+  const cdLeft = getAnmintangHelpCdLeft();
+  if (cdLeft > 0) {
+    showToast(`刚帮过忙呢，过${fmtAnmintangCd(cdLeft)}再来吧`, 1500);
+    showDialogNode('anmintangMenu');
+    return;
+  }
+  if (!player.teachCd || typeof player.teachCd !== 'object') player.teachCd = {};
+  player.teachCd.anmintangHelp = Date.now() + ANMINTANG_HELP_CD_MS;
+
+  const pool = ANMINTANG_PATIENTS.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picked = pool.slice(0, 5).map(p => {
+    const opts = p.options.slice();
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    return {
+      patient: p.patient,
+      symptom: p.symptom,
+      correctFeedback: p.correctFeedback,
+      correction: p.correction,
+      shuffledOptions: opts,
+      hadWrong: false
+    };
+  });
+
+  anmintangHelpState = {
+    queue: picked,
+    index: 0,
+    firstTryCorrect: 0,
+    finalized: false
+  };
+  saveGame();
+  showDialogNode('anmintangPatient');
+}
+
+function handleAnmintangAnswer(choiceIndex) {
+  const cur = getAnmintangCurrentPatient();
+  if (!cur || !Array.isArray(cur.shuffledOptions)) {
+    showDialogNode('anmintangHelpDone');
+    return;
+  }
+  const opt = cur.shuffledOptions[Number(choiceIndex)];
+  if (!opt) return;
+  if (opt.correct) {
+    if (!cur.hadWrong) {
+      anmintangHelpState.firstTryCorrect = (Number(anmintangHelpState.firstTryCorrect) || 0) + 1;
+      player.bondHuangfuQingyue = (Number(player.bondHuangfuQingyue) || 0) + 5;
+      player.medicine = (Number(player.medicine) || 0) + 5;
+      addIntel(`在安民堂替${cur.patient}一次诊治成功（皇甫青樾羁绊 +5，医术 +5）。`, 'good');
+      updateAttrUI();
+      saveGame();
+      showDialogNode('anmintangPatientCorrect');
+    } else {
+      showDialogNode('anmintangPatientAssisted');
+    }
+  } else {
+    cur.hadWrong = true;
+    showDialogNode('anmintangPatientWrong');
+  }
+}
+
+function advanceAnmintangPatient() {
+  if (!anmintangHelpState || !Array.isArray(anmintangHelpState.queue)) return 'anmintangHelpDone';
+  anmintangHelpState.index += 1;
+  if (anmintangHelpState.index < anmintangHelpState.queue.length) {
+    return 'anmintangPatient';
+  }
+  return 'anmintangHelpDone';
+}
+
+function finalizeAnmintangHelp() {
+  if (!anmintangHelpState || anmintangHelpState.finalized) return;
+  anmintangHelpState.finalized = true;
+  const total = Array.isArray(anmintangHelpState.queue) ? anmintangHelpState.queue.length : 5;
+  const correct = Number(anmintangHelpState.firstTryCorrect) || 0;
+  if (correct >= total) {
+    player.bondHuangfuQingyue = (Number(player.bondHuangfuQingyue) || 0) + 10;
+    addIntel(`在安民堂连诊五位病患皆一次诊妥，皇甫青樾格外感激（皇甫青樾羁绊额外 +10，当前 ${Math.round(player.bondHuangfuQingyue)}）。`, 'good');
+  } else {
+    addIntel(`在安民堂协助皇甫青樾诊治了五位病患（皇甫青樾羁绊当前 ${Math.round(Number(player.bondHuangfuQingyue) || 0)}）。`, '');
+  }
+  updateAttrUI();
+  saveGame();
+}
+
+function getAnmintangFinishNext() {
+  const bond = Number(player.bondHuangfuQingyue) || 0;
+  const hasQingnang = typeof getQingnangSkill === 'function' && !!getQingnangSkill();
+  if (bond >= 100 && !storyFlags.qingnangObtained && !hasQingnang) {
+    return 'anmintangGiftQingnang';
+  }
+  return 'end';
+}
+
+function grantQingnangSkill() {
+  storyFlags.qingnangObtained = true;
+  if (!Array.isArray(player.skills)) player.skills = [];
+  const existed = player.skills.some(s => s && s.id === 'qingnang');
+  if (!existed) {
+    player.skills.push({ id: 'qingnang', name: '青囊药经', type: '内功', level: 1, exp: 0, jianweizhizhuBase: 0, studyMinutes: 0 });
+    if (player.trainingSelections && typeof player.trainingSelections === 'object' && !player.trainingSelections['内功']) {
+      player.trainingSelections['内功'] = 'qingnang';
+    }
+    addIntel('皇甫青樾赠予你神农谷秘典，你学会了内功【青囊药经】。', 'good');
+  }
+  updateAttrUI();
+  updateNeiLiDisplays();
+  renderSkills();
+  updateTrainingUI();
+  saveGame();
+  return !existed;
+}
+
+const npcAnmintangEl = $('npcAnmintang');
+if (npcAnmintangEl) {
+  npcAnmintangEl.addEventListener('click', () => {
+    if (!storyFlags.arrivedCapital || !storyFlags.capitalPeiTalkDone) return;
+    if (!storyFlags.anmintangIntroDone) {
+      showDialogNode('anmintangIntro');
+    } else {
+      showDialogNode('anmintangMenu');
+    }
   });
 }
 
@@ -2038,7 +2340,8 @@ const BOND_SKILL_TEACH = {
   fangtian: { name: '方天画戟法', type: '长兵', select: '招式' },
   feijiang: { name: '飞将吐纳诀', type: '内功', select: '内功' },
   hulao: { name: '虎牢铁壁功', type: '外功', select: '外功' },
-  longjin: { name: '龙筋虎骨功', type: '外功', select: '外功' }
+  longjin: { name: '龙筋虎骨功', type: '外功', select: '外功' },
+  qingnang: { name: '青囊药经', type: '内功', select: '内功' }
 };
 
 const BOND_SKILL_STARS = BOND_CHAR.skillStars;
@@ -2303,6 +2606,10 @@ function getBondNeiLiRatePerMin(charId = 'xiaPuying') {
   const feijiangLv = Math.floor(Number(b.levels.feijiang) || 0);
   if (feijiangLv > 0 && typeof FEIJIANG_RATE_PER_LEVEL === 'number') {
     perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL * m * over100(feijiangLv)) * luckMult;
+  }
+  const qingnangLv = Math.floor(Number(b.levels.qingnang) || 0);
+  if (qingnangLv > 0 && typeof QINGNANG_RATE_PER_LEVEL === 'number') {
+    perMin += (qingnangLv * QINGNANG_RATE_PER_LEVEL * m * over100(qingnangLv)) * luckMult;
   }
   return perMin * (1 + getBondValue(charId) / 500);
 }
@@ -2619,6 +2926,7 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
   const taiyiLv = Number(b.levels.taiyi) || 0;
   const lingxuLv = Number(b.levels.lingxu) || 0;
   const yuxuLv = Number(b.levels.yuxu) || 0;
+  const qingnangLv = Number(b.levels.qingnang) || 0;
   let attack;
   if (def.defaultAttackSkillId === 'shanjun') {
     const sj = typeof getShanjunStats === 'function' ? getShanjunStats(shanjunLv || 20) : { multiplier: 0.65, hits: 3 };
@@ -2676,6 +2984,10 @@ function makeBondSparEnemy(charId = selectedBondCharId) {
     lingxuLevel: lingxuLv,
     fengxuLayers: 0,
     yuxuLevel: yuxuLv,
+    qingnangLevel: qingnangLv,
+    ningmaiLayers: 0,
+    xuanhuInterval: qingnangLv >= 10 ? (qingnangLv >= 70 ? 3000 : 5000) : 0,
+    xuanhuNextAt: qingnangLv >= 10 ? ((typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + (qingnangLv >= 70 ? 3000 : 5000)) : 0,
     attack,
     skills: getBondKnownSkillIds(cid).map(id => `${getBondSkillName(id)}（${levelToChinese(b.levels[id])}重）`),
     memory: {},
@@ -4402,6 +4714,17 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
       if (lv >= 50) { extra.root += 15; extra.bonusDR += 700; }
       return;
     }
+    if (id === 'qingnang') {
+      extra.medicine += lv * 50 * m + Math.floor(lv / 5) * 100 * m;
+      if (lv >= 5) { extra.medicine += 100; extra.neili += 100; }
+      if (lv >= 25) {
+        extra.medicine += 500; extra.hpRegen += 500; extra.neili += 500;
+        extra.root += 10; extra.luck += 10; extra.shenningPoints += 10; extra.xiejinPoints += 5;
+      }
+      if (lv >= 50) { extra.medicine += 1500; extra.hpRegen += 1500; extra.neili += 1500; }
+      if (lv >= 70) { extra.medicine += 2000; extra.hpRegen += 2000; extra.neili += 2000; }
+      return;
+    }
 
     const playerSkill = mine.find(s => s && s.id === id);
     if (!playerSkill || typeof skillMatchesCategory !== 'function') return;
@@ -5355,6 +5678,7 @@ function loadGame() {
     if (!Number.isFinite(Number(player.bondGuXianchan)) || Number(player.bondGuXianchan) < 0) player.bondGuXianchan = 0;
     if (!Number.isFinite(Number(player.bondLongZhen)) || Number(player.bondLongZhen) < 0) player.bondLongZhen = 0;
     if (!Number.isFinite(Number(player.bondXieXiaoju)) || Number(player.bondXieXiaoju) < 0) player.bondXieXiaoju = 0;
+    if (!Number.isFinite(Number(player.bondHuangfuQingyue)) || Number(player.bondHuangfuQingyue) < 0) player.bondHuangfuQingyue = 0;
     if (typeof player.companionId !== 'string' || !player.companionId) player.companionId = BOND_SPAR_ID;
     if (typeof player.hidden !== 'number' || !Number.isFinite(player.hidden)) player.hidden = 0;
     if (typeof player.changbing !== 'number' || !Number.isFinite(player.changbing)) player.changbing = 0;
@@ -5628,6 +5952,10 @@ function resetGame() {
     storyFlags.farewellShutongExtort = false;
     storyFlags.carriagePeiAboutBond = false;
     storyFlags.carriagePeiLotusBond = false;
+    storyFlags.anmintangIntroDone = false;
+    storyFlags.anmintangJokeDone = false;
+    storyFlags.qingnangObtained = false;
+    anmintangHelpState = null;
     pendingLuoyingHint = false;
     closeDepartModal();
     closeArriveModal();
@@ -5637,6 +5965,7 @@ function resetGame() {
     player.bondGuXianchan = 0;
     player.bondLongZhen = 0;
     player.bondXieXiaoju = 0;
+    player.bondHuangfuQingyue = 0;
     player.companionId = BOND_SPAR_ID;
     player.companionIds = [BOND_SPAR_ID];
     player.painting = { active: false, targetId: '', style: 'chuchen', lastTickAt: 0, progressMs: 0 };
@@ -6284,6 +6613,8 @@ $('startBtn').addEventListener('click', () => {
   player.bondGuXianchan = 0;
   player.bondLongZhen = 0;
   player.bondXieXiaoju = 0;
+  player.bondHuangfuQingyue = 0;
+  anmintangHelpState = null;
   player.companionId = BOND_SPAR_ID;
   player.companionIds = [BOND_SPAR_ID];
   player.painting = { active: false, targetId: '', style: 'chuchen', lastTickAt: 0, progressMs: 0 };

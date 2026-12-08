@@ -154,6 +154,7 @@ function buildPlayerFighter() {
   const fangtianLv = typeof getFangtianLevel === 'function' ? getFangtianLevel() : 0;
   const feijiangLv = typeof getFeijiangLevel === 'function' ? getFeijiangLevel() : 0;
   const hulaoLv = typeof getHulaoLevel === 'function' ? getHulaoLevel() : 0;
+  const qingnangLv = typeof getQingnangLevel === 'function' ? getQingnangLevel() : 0;
   const totalNei = getTotalNeiLi();
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(totalNei, yuxuLv) : 0;
   const f = {
@@ -213,6 +214,8 @@ function buildPlayerFighter() {
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
+    qingnangLevel: qingnangLv,
+    ningmaiLayers: 0,
     damageDealtMult: yuxuLv >= 100 ? 1.3 : 1,
     damageTakenMult: yuxuLv >= 100 ? 0.8 : 1
   };
@@ -222,6 +225,10 @@ function buildPlayerFighter() {
     f.huomaiNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + f.huomaiInterval;
     f.huomaiRegenPerLayer = getHuomaiRegenPerLayer(huoLv, getTotalMedicine());
     f.huomaiSpeedPerLayer = getHuomaiSpeedPerLayer(huoLv, getTotalMedicine());
+  }
+  if (qingnangLv >= 10) {
+    f.xuanhuInterval = (typeof getQingnangXuanhuInterval === 'function' ? getQingnangXuanhuInterval(qingnangLv) : (qingnangLv >= 70 ? 3 : 5)) * 1000;
+    f.xuanhuNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + f.xuanhuInterval;
   }
   Object.defineProperty(f, 'hp', {
     get: () => player.hp,
@@ -250,6 +257,7 @@ function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
   const shanjunLv = Number(b.levels.shanjun) || 0;
   const xiaozuiLv = Number(b.levels.xiaozui) || 0;
   const yinjianLv = Number(b.levels.yinjian) || 0;
+  const qingnangLv = Number(b.levels.qingnang) || 0;
   const bondNeiLi = getBondNeiLi(cid);
   const yuxuShieldAmt = typeof getYuxuShieldAmount === 'function' ? getYuxuShieldAmount(bondNeiLi, yuxuLv) : 0;
   const defaultSkillId = (def && def.defaultAttackSkillId) || 'feishipo';
@@ -332,6 +340,10 @@ function buildBondCompanionFighter(charId = BOND_SPAR_ID) {
     yuxuLevel: yuxuLv,
     yuxuShield: yuxuShieldAmt,
     yuxuMaxShield: yuxuShieldAmt,
+    qingnangLevel: qingnangLv,
+    ningmaiLayers: 0,
+    xuanhuInterval: qingnangLv >= 10 ? (qingnangLv >= 70 ? 3000 : 5000) : 0,
+    xuanhuNextAt: qingnangLv >= 10 ? ((typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + (qingnangLv >= 70 ? 3000 : 5000)) : 0,
     damageDealtMult: yuxuLv >= 100 ? 1.3 : 1,
     damageTakenMult: yuxuLv >= 100 ? 0.8 : 1,
     targetWeight: 1,
@@ -511,13 +523,14 @@ function applyUnifiedDamageToSingleTarget(target, dmg) {
   };
 }
 
-/* 【打穴】后的有效内力：每层降低 1（飞石破 20 重翻倍为 2），最低为 0 */
+/* 【打穴】后的有效内力：每层降低 1（飞石破 20 重翻倍为 2），最低为 0；【凝脉】每层提升 3% 内力 */
 function fighterNeiLi(f) {
   if (!f) return 0;
   const base = Number(f.neiLi) || 0;
+  const ningmaiMult = 1 + Math.max(0, Number(f.ningmaiLayers) || 0) * 0.03;
   const perLayer = Number(f.daxueNeiliPerLayer) > 0 ? Number(f.daxueNeiliPerLayer) : DAXUE_NEILI_DOWN;
   const down = (Number(f.daxueLayers) || 0) * perLayer;
-  return Math.max(0, base - down);
+  return Math.max(0, base * ningmaiMult - down);
 }
 
 /* 战斗内力比值乘区（在计算防御之前）：按 (攻方内力+100)/(守方内力+100)，超出或低于 100% 的部分再折半 */
@@ -917,7 +930,7 @@ function shiftBattlePauseTimestamps(pausedMs) {
   });
   for (const f of allFighters()) {
     if (!f || typeof f !== 'object') continue;
-    ['lingxuRegenNextAt', 'lastZhuXieAt', 'huomaiNextAt', 'bleedNextAt', 'stunUntil', 'haoranNextAt'].forEach(k => {
+    ['lingxuRegenNextAt', 'lastZhuXieAt', 'huomaiNextAt', 'xuanhuNextAt', 'bleedNextAt', 'stunUntil', 'haoranNextAt'].forEach(k => {
       if (Number(f[k]) > 0) f[k] = Number(f[k]) + delta;
     });
   }
@@ -1856,14 +1869,47 @@ function doJinzhen(e, injured) {
   if (!lowest) return;
   e.jinzhenUsed = true;
   const med = Number(e.medicine) || 0;
-  const healRaw = med * 5;
+  const healRaw = med * 2;
   const before = lowest.hp;
   lowest.hp = Math.min(lowest.maxHp, lowest.hp + healRaw);
   const healed = Math.round((lowest.hp - before) * 10) / 10;
+  const grantNingmai = (Number(e.qingnangLevel) || 0) >= 50;
+  if (grantNingmai) {
+    lowest.ningmaiLayers = (Number(lowest.ningmaiLayers) || 0) + 1;
+  }
   const who = lowest.isPlayer ? '你' : lowest.name;
   const caster = e.isPlayer ? '你' : e.name;
-  addLog(`【金针渡穴】${caster} 取出金针，为${who}疏通经络，恢复 ${fmtNum(healed)} 点气血。`, 'win');
+  const nmNote = grantNingmai ? `，附加 1 层【凝脉】（现 ${lowest.ningmaiLayers} 层）` : '';
+  addLog(`【金针渡穴】${caster} 取出金针，为${who}疏通经络，恢复 ${fmtNum(healed)} 点气血${nmNote}。`, 'win');
   shakeCard(lowest);
+}
+
+/* 《青囊药经》十重/七十重特质【悬壶】：定时对全场存活友方施展一次无次数限制的金针渡穴 */
+function doXuanhuJinzhen(caster) {
+  if (!caster || caster.hp <= 0) return;
+  const list = caster.side === 'enemy' ? (battle.enemies || []) : (battle.allies || []);
+  const targets = list.filter(f => f && f.hp > 0 && f.maxHp > 0);
+  if (!targets.length) return;
+  const med = Number(caster.medicine) || 0;
+  const healRaw = med * 2;
+  const grantNingmai = (Number(caster.qingnangLevel) || 0) >= 50;
+  const details = [];
+  for (const t of targets) {
+    const before = t.hp;
+    t.hp = Math.min(t.maxHp, t.hp + healRaw);
+    const healed = Math.round((t.hp - before) * 10) / 10;
+    if (grantNingmai) {
+      t.ningmaiLayers = (Number(t.ningmaiLayers) || 0) + 1;
+    }
+    const who = t.isPlayer ? '你' : t.name;
+    const parts = [];
+    if (healed > 0) parts.push(`恢复 ${fmtNum(healed)} 气血`);
+    if (grantNingmai) parts.push(`【凝脉】${t.ningmaiLayers}层`);
+    if (parts.length) details.push(`${who}${parts.join('、')}`);
+  }
+  const whoCaster = caster.isPlayer ? '你' : caster.name;
+  const summary = details.length ? `（${details.join('；')}）` : '（全场气血已满）';
+  addLog(`【悬壶】${whoCaster}以金针渡穴遍施全场友方${summary}。`, caster.side === 'ally' ? 'win' : '');
 }
 
 function executeEnemyAttackWithSpec(e, initialTarget, a, opts) {
@@ -2903,6 +2949,16 @@ function battleStep(dt) {
     const regenPer = Number(f.huomaiRegenPerLayer) || 0;
     const regen = f.huomaiLayers * regenPer;
     if (regen > 0 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + regen * dt);
+  }
+
+  /* 【悬壶】（青囊药经 10 重起每 5 秒 / 70 重起每 3 秒）：给全场友方进行一次无次数限制的金针渡穴 */
+  for (const f of allFighters()) {
+    if (!f || f.hp <= 0 || !f.xuanhuNextAt) continue;
+    const interval = Math.max(1000, Number(f.xuanhuInterval) || 5000);
+    while (nowSt >= f.xuanhuNextAt) {
+      f.xuanhuNextAt += interval;
+      doXuanhuJinzhen(f);
+    }
   }
 
   /* 【截脉】：每 3 秒消退一层 */

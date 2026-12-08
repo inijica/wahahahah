@@ -40,10 +40,10 @@ function getTanafaRatePerMin() {
 const HUOMAI_ID = 'huomai';
 const HUOMAI_RATE_PER_LEVEL = 0.0075;
 const HUOMAI_UNLOCKS = [
-  { level: 5,   desc: '战斗开始及每 5 秒获得一层【活脉】，每层提供【医术/30+5】的每秒生命恢复' },
-  { level: 20,  desc: '医术+100；【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供【医术/20+10】的每秒生命恢复' },
+  { level: 5,   desc: '战斗开始及每 5 秒获得一层【活脉】，每层提供【医术/30+5】的每秒气血恢复' },
+  { level: 20,  desc: '医术+100；【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供【医术/20+10】的每秒气血恢复' },
   { level: 50,  desc: '医术+500；每层【活脉】额外提升医术/100000 的行动速度' },
-  { level: 100, desc: '医术+1000；【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供【医术/10+100】的每秒生命恢复' }
+  { level: 100, desc: '医术+1000；【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供【医术/10+100】的每秒气血恢复' }
 ];
 
 function getHuomaiSkill() {
@@ -65,6 +65,7 @@ function getHuomaiRootBonus(level = getHuomaiLevel()) {
 }
 function getTotalMedicine() {
   return (Number(player.medicine) || 0) + getHuomaiMedicineBonus() +
+    (typeof getQingnangMedicineBonus === 'function' ? getQingnangMedicineBonus() : 0) +
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('medicine') : 0);
 }
 function getTotalPoison() {
@@ -272,8 +273,74 @@ function getFeijiangRatePerMin(level = getFeijiangLevel()) {
   return (level * FEIJIANG_RATE_PER_LEVEL * mult) * getNeiLiSpeedMultiplier();
 }
 
+/* ================= 青囊药经 ================= */
+const QINGNANG_ID = 'qingnang';
+const QINGNANG_RATE_PER_LEVEL = 0.03;
+const QINGNANG_UNLOCKS = [
+  { level: 5,  desc: '医术+100，内力+100' },
+  { level: 10, desc: '获得特质【悬壶】：每 5 秒给全场友方进行一次金针渡穴，无次数限制' },
+  { level: 25, desc: '医术+500，气血恢复+500，内力+500，根骨+10，定力+10，神宁气静+10，卸劲归元+5' },
+  { level: 50, desc: '医术+1500，气血恢复+1500，内力+1500；【金针渡穴】额外给对象附加一层【凝脉】，每层【凝脉】提升 3% 内力' },
+  { level: 70, desc: '医术+2000，气血恢复+2000，内力+2000；【悬壶】特质强化为每 3 秒给全场友方进行一次金针渡穴，无次数限制' }
+];
+
+function getQingnangSkill() {
+  return (player.skills || []).find(s => s && s.id === QINGNANG_ID) || null;
+}
+function getQingnangLevel() {
+  const s = getQingnangSkill();
+  return s ? Math.max(0, Number(s.level) || 0) : 0;
+}
+function getQingnangMedicineBonus(level = getQingnangLevel()) {
+  if (level <= 0) return 0;
+  const mult = getPerLayerMult(getMartialSkillById('qingnang'));
+  let bonus = level * 50 * mult + Math.floor(level / 5) * 100 * mult;
+  if (level >= 5) bonus += 100;
+  if (level >= 25) bonus += 500;
+  if (level >= 50) bonus += 1500;
+  if (level >= 70) bonus += 2000;
+  return bonus;
+}
+function getQingnangNeiLiBonus(level = getQingnangLevel()) {
+  let bonus = 0;
+  if (level >= 5) bonus += 100;
+  if (level >= 25) bonus += 500;
+  if (level >= 50) bonus += 1500;
+  if (level >= 70) bonus += 2000;
+  return bonus;
+}
+function getQingnangHpRegenBonus(level = getQingnangLevel()) {
+  let bonus = 0;
+  if (level >= 25) bonus += 500;
+  if (level >= 50) bonus += 1500;
+  if (level >= 70) bonus += 2000;
+  return bonus;
+}
+function getQingnangRootBonus(level = getQingnangLevel()) {
+  return level >= 25 ? 10 : 0;
+}
+function getQingnangLuckBonus(level = getQingnangLevel()) {
+  return level >= 25 ? 10 : 0;
+}
+function getQingnangShenningBonus(level = getQingnangLevel()) {
+  return level >= 25 ? 10 : 0;
+}
+function getQingnangXiejinBonus(level = getQingnangLevel()) {
+  return level >= 25 ? 5 : 0;
+}
+function getQingnangRatePerMin(level = getQingnangLevel()) {
+  if (level <= 0) return 0;
+  const mult = getPerLayerMult(getMartialSkillById('qingnang'));
+  return (level * QINGNANG_RATE_PER_LEVEL * mult) * getNeiLiSpeedMultiplier();
+}
+function getQingnangXuanhuInterval(level = getQingnangLevel()) {
+  if (level >= 70) return 3;
+  if (level >= 10) return 5;
+  return 0;
+}
+
 function getNeiLiRatePerMin() {
-  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin() + getYinjianRatePerMin() + getFeijiangRatePerMin();
+  return getTanafaRatePerMin() + getHuomaiRatePerMin() + getYuxuRatePerMin() + getYinjianRatePerMin() + getFeijiangRatePerMin() + getQingnangRatePerMin();
 }
 function getNeiLiRatePerSec() { return getNeiLiRatePerMin() / 60; }
 
@@ -286,7 +353,7 @@ function getNeiLiBonus() {
   return bonus * getPerLayerMult(getMartialSkillById('tanafa'));
 }
 function getTotalNeiLi() {
-  return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus() + getFeijiangNeiLiBonus() +
+  return player.neiLi + getNeiLiBonus() + getJiusiNeiLiBonus() + getYinjianNeiLiBonus() + getFeijiangNeiLiBonus() + getQingnangNeiLiBonus() +
     (typeof getCompanionAttrBonus === 'function' ? getCompanionAttrBonus('neiLi') : 0);
 }
 function getNeiLiDamageBonus() { return getTotalNeiLi() * 0.5; }

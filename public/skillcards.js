@@ -319,6 +319,37 @@ const SKILL_CARD_BUILDERS = {
     return { rows, unlockHtml: renderUnlockList(FEIJIANG_UNLOCKS, lv) };
   },
 
+  qingnang: (s, lv) => {
+    const rowRate = (v) => (v >= 0.1 ? fmtRate(v) : v.toFixed(4).replace(/0+$/, '').replace(/\.$/, ''));
+    const qnMult = getPerLayerMult(getMartialSkillById('qingnang'));
+    const perRate = QINGNANG_RATE_PER_LEVEL * qnMult;
+    const perMed = 50 * qnMult;
+    const perFiveMed = 100 * qnMult;
+    const neiBonus = getQingnangNeiLiBonus(lv);
+    const regenBonus = getQingnangHpRegenBonus(lv);
+    const rootBonus = getQingnangRootBonus(lv);
+    const luckBonus = getQingnangLuckBonus(lv);
+    const shenningBonus = getQingnangShenningBonus(lv);
+    const xiejinBonus = getQingnangXiejinBonus(lv);
+    const extraParts = [`医术 <b>+${fmtBondStat(getQingnangMedicineBonus(lv))}</b>`];
+    if (neiBonus > 0) extraParts.push(`内力 <b>+${fmtBondStat(neiBonus)}</b>`);
+    if (regenBonus > 0) extraParts.push(`气血恢复 <b>+${fmtBondStat(regenBonus)}/秒</b>`);
+    if (rootBonus > 0) extraParts.push(`根骨 <b>+${fmtBondStat(rootBonus)}</b>`);
+    if (luckBonus > 0) extraParts.push(`定力 <b>+${fmtBondStat(luckBonus)}</b>`);
+    if (shenningBonus > 0) extraParts.push(`神宁气静 <b>+${fmtBondStat(shenningBonus)}</b>`);
+    if (xiejinBonus > 0) extraParts.push(`卸劲归元 <b>+${fmtBondStat(xiejinBonus)}</b>`);
+    const xuanhuSec = getQingnangXuanhuInterval(lv);
+    const rows = `
+      <div class="skill-card-row">类型：<b>${s.type}</b></div>
+      <div class="skill-card-intro">神农谷秘传药经所附内功心法，以草木生机养经润脉，悬壶济世，生生不息。</div>
+      <div class="skill-card-row">每一重提升：内力增速 <b>+${rowRate(perRate)}/分钟</b>、医术 <b>+${fmtBondStat(perMed)}</b></div>
+      <div class="skill-card-row">每五重提升：医术 <b>+${fmtBondStat(perFiveMed)}</b></div>
+      <div class="skill-card-row">当前内力增速：<b>${rowRate(getQingnangRatePerMin(lv))}/分钟</b>　当前医术：<b>${fmtBondStat(getTotalMedicine())}</b></div>
+      <div class="skill-card-row">当前加成：${extraParts.join('　')}</div>
+      <div class="skill-card-row">【悬壶】：<b>${xuanhuSec > 0 ? `战斗中每 ${xuanhuSec} 秒给全场友方进行一次金针渡穴（无次数限制）` : '十重解锁'}</b>${lv >= 50 ? '<br>【凝脉】：<b>金针渡穴额外为目标附加 1 层【凝脉】（每层内力 +3%）</b>' : ''}</div>`;
+    return { rows, unlockHtml: renderUnlockList(QINGNANG_UNLOCKS, lv) };
+  },
+
   qingyuan: (s, lv) => {
     const qyMult = getPerLayerMult(getMartialSkillById('qingyuan'));
     const perSpd = 0.02 * qyMult;
@@ -426,11 +457,12 @@ function renderSkills() {
 
 function buildJinzhenTechniqueCard() {
   if (!getJinzhenTechnique()) return '';
+  const qnLv = typeof getQingnangLevel === 'function' ? getQingnangLevel() : 0;
   return `<div class="skill-card">
     <div class="skill-card-name">金针渡穴</div>
     <div class="skill-card-intro">赵大夫倾囊相授的毕生针法。取金针疏通经络，可在危急时为自己或同伴续上一口气。</div>
     <div class="skill-card-row">类型：<b>特技</b></div>
-    <div class="skill-card-row">效果：为自己或同伴恢复医术×5 点气血</div>
+    <div class="skill-card-row">效果：为自己或同伴恢复医术×2 点气血${qnLv >= 50 ? '，并附加 1 层【凝脉】（每层内力 +3%）' : ''}</div>
     <div class="skill-card-row">限制：<b>每场战斗最多使用一次</b></div>
   </div>`;
 }

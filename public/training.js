@@ -17,7 +17,8 @@ const SKILL_REQUIREMENTS = {
   fangtian: { '长兵': 120, '体魄': 80 },
   feijiang: { '体魄': 100, '根骨': 60, '内力': 1000 },
   hulao: { '体魄': 120, '根骨': 70 },
-  longjin: { '体魄': 55, '根骨': 15 }
+  longjin: { '体魄': 55, '根骨': 15 },
+  qingnang: { '内力': 2000, '医术': 500 }
 };
 const SKILL_TYPES = ['招式','轻功','外功','内功'];
 
@@ -45,7 +46,8 @@ const SKILL_DIFFICULTY = {
   fangtian: 1.80,
   feijiang: 1.85,
   hulao: 1.65,
-  longjin: 1.35
+  longjin: 1.35,
+  qingnang: 2.10
 };
 const SKILL_DEFAULT_DIFFICULTY = 1.00;
 

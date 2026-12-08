@@ -375,7 +375,7 @@ window.DIALOG_TREE = {
 她伸出手指，撇着嘴就想去戳，李乾元吓了一跳，赶忙拿着画避开，解释道。
 “你们可还记得裴清晏？我曾经跟你们提到过的。”
 提到裴清晏，李乾元的脸上罕见地流露出了几分崇敬之色。
-“此人才艺无双，琴棋书画俱臻妙境，又以艺入武，自创曲书画三绝，在二十年前的落雁山之战中诛杀莲教首领墨念卿，救武林于水火之中，堪称一代传奇......咳咳，扯远了。”
+“此人才艺无双，琴棋书画俱臻妙境，又以艺入武，自创曲书画三绝，在二十年前的落雁山之战中诛杀莲教首领王天生，救武林于水火之中，堪称一代传奇......咳咳，扯远了。”
 “总而言之，这幅画乃是他离世前所绘的遗作，传闻其中便记录着三绝之一的'画'。”
 闻言，夏扑萤凑近了些，好奇地打量起那副山水画。
 “啊——？真的假的，完全看不出来诶？真的有人学会过吗？”
@@ -1928,7 +1928,202 @@ ${branchText}
     onEnd: () => {
       if (typeof grantWuguanLongjinSkill === 'function') grantWuguanLongjinSkill();
     }
+  },
+
+  /* ================= 京城贫民区 · 安民堂（皇甫青樾） ================= */
+  anmintangIntro: {
+    speaker: '旁 白',
+    text: () => `你不知怎的，逛到了贫民区里。
+一路所见，尽皆是些面黄肌瘦的老弱妇孺，连乞儿也见不到一个。
+说来也是，谁会去跟连自己都喂不饱的人乞讨呢。
+你继续走着，不知不觉间已经走进贫民区的深处，到了一间小铺子下。
+抬头一看，一块匾额被歪歪地挂在门口，上书“安民堂”三字。
+“神仙呐，感谢神仙公子的救命之恩！”
+里头忽然传来女人的道谢声，你好奇地朝里张望了一眼。
+一位身着青衫，腰衔青囊的清秀男子面色慌乱地站在院落中间，面前正跪着个怀抱幼婴的妇女。
+“咳咳！都说了不要用那种称呼啦，听起来太怪了.....”
+他有些尴尬地伸手扶起女人，温和地叮嘱道。
+“小七的潮热已经暂且退去了，回去按日服药即可，若是忽生变证，再来此处寻我便是。”
+女人又连连道谢了好几番后才肯离去，男子微笑着目送她和孩子离开后，忽然瞥见停步在门外的你，眉宇间闪过一丝惑色。
+“阁下......似乎不像是生活在这贫民区的人。有什么事吗？”`,
+    options: [
+      { label: '询问他的身份', next: 'anmintangIdentity' },
+      {
+        label: '额啊啊啊，我病得好重......',
+        next: 'anmintangJoke',
+        hide: () => !!storyFlags.anmintangJokeDone,
+        onSelect: () => {
+          storyFlags.anmintangJokeDone = true;
+          saveGame();
+        }
+      }
+    ]
+  },
+  anmintangJoke: {
+    speaker: '青 衫 男 子',
+    text: () => `“........”
+他有些无语地捂住脸。
+“少侠.....生老病死，是很严肃的事情，切莫再拿这件事开玩笑了。”`,
+    options: [
+      { label: '询问他的身份', next: 'anmintangIdentity' }
+    ]
+  },
+  anmintangIdentity: {
+    speaker: '皇 甫 青 樾',
+    text: () => `“嗯？我吗？”
+他莞尔一笑，笑容很浅，却清澈至极，让人如沐春风。
+“在下皇甫青樾，神农谷弟子。”
+神农谷....你听裴文秀提起过，是个传承已有千年的名门。
+据说其鼎盛时期，虽不供神佛，门内却是香火不断，只因神农谷弟子们各个都有生死人而肉白骨的本事，又有着比菩萨还要慈悲的心肠，历朝历代的百姓们都将其视作神仙般供奉。
+只可惜在二十年前，神农谷遭遇莲教的突袭，谷中的燎原之火烧了整整一个月，直到尘埃落定、尸横遍野，江湖门派翘首以盼的朝廷援军才姗姗来迟。
+赶来的官军对着劫后余生的各派弟子一阵嘘寒问暖后，便立刻打起了神农谷的心思，以剿灭潜藏敌人的名义在谷中搜刮起草药、典籍，却是一无所获。
+原来在正式向莲教宣战后不久，神农谷主就已经将谷内的大部分重要之物事先转移了，他料到有人会打这些东西的主意，却没有料到最终防住的竟是凭大义号召各派共伐莲教的朝廷。
+那一战过后，神农谷损失惨重，再没有了救世济民的能力，便深居谷中、潜修不出，整整二十年没有再露面过，却不知面前这位神农谷弟子为什么会突然出现在此地。`,
+    options: [
+      { label: '坦言自己的疑惑', next: 'anmintangDoubt' }
+    ]
+  },
+  anmintangDoubt: {
+    speaker: '皇 甫 青 樾',
+    text: () => `“师尊他确是下令让众弟子于谷中清修、不得外出。”
+皇甫青樾点了点头，嘴角微微扬起。
+“只是我生性叛逆，一向不遵师命的啦。”
+原来是悄悄溜出来的.......`,
+    options: [
+      { label: '这些百姓怎么会付得起药钱？', next: 'anmintangFreeMed' }
+    ]
+  },
+  anmintangFreeMed: {
+    speaker: '皇 甫 青 樾',
+    text: () => `“付不起呀。”
+他坦言道。
+“所以我没收他们钱。”
+“我在这里派免费的药，再到天街的那几个药铺去卖药，虽然挣得不多，度日足以。”`,
+    options: [
+      { label: '提出想要在这里帮忙', next: 'anmintangOfferHelp' }
+    ]
+  },
+  anmintangOfferHelp: {
+    speaker: '皇 甫 青 樾',
+    onEnter: () => {
+      if (!storyFlags.anmintangIntroDone) {
+        storyFlags.anmintangIntroDone = true;
+        player.bondHuangfuQingyue = (Number(player.bondHuangfuQingyue) || 0) + 30;
+        if (typeof addIntel === 'function') {
+          addIntel(`在贫民区安民堂结识了神农谷弟子皇甫青樾。（皇甫青樾羁绊 +30，当前 ${Math.round(player.bondHuangfuQingyue)}）`, 'good');
+        }
+        saveGame();
+      }
+    },
+    text: () => `“.....”
+他有些讶异地看了你一眼，随即莞尔。
+“少侠既有此心，青樾便却之不恭了。”
+“近日病患增添许多，我确实有些照看不过来。”
+（皇甫青樾羁绊+30）`,
+    options: []
+  },
+  anmintangMenu: {
+    speaker: '安 民 堂',
+    text: () => `你再次来到安民堂前，院子里挤满了病患，皇甫青樾一个人像小二一样左跑跑、右跑跑，忙得不可开交。`,
+    options: () => {
+      const cdLeft = typeof getAnmintangHelpCdLeft === 'function' ? getAnmintangHelpCdLeft() : 0;
+      const helpLabel = cdLeft > 0
+        ? `帮忙（冷却中：${typeof fmtAnmintangCd === 'function' ? fmtAnmintangCd(cdLeft) : `${Math.ceil(cdLeft / 1000)}秒`}）`
+        : '帮忙';
+      return [
+        { label: helpLabel, action: 'anmintangHelp' },
+        { label: '离开', action: 'leave' }
+      ];
+    }
+  },
+  anmintangPatient: {
+    speaker: '安 民 堂 · 问 诊',
+    text: () => {
+      const cur = typeof getAnmintangCurrentPatient === 'function' ? getAnmintangCurrentPatient() : null;
+      if (!cur) return '院中病患已暂且安顿妥当。';
+      const idx = (anmintangHelpState ? anmintangHelpState.index : 0) + 1;
+      const total = (anmintangHelpState && anmintangHelpState.queue) ? anmintangHelpState.queue.length : 5;
+      return `【第 ${idx} / ${total} 位病患 · ${cur.patient}】\n${cur.symptom}\n\n你思索片刻，决定如何施治？`;
+    },
+    options: () => {
+      const cur = typeof getAnmintangCurrentPatient === 'function' ? getAnmintangCurrentPatient() : null;
+      if (!cur || !Array.isArray(cur.shuffledOptions)) return [{ label: '继续', next: 'anmintangHelpDone' }];
+      return cur.shuffledOptions.map((opt, idx) => ({
+        label: opt.label,
+        action: 'anmintangAnswer',
+        choiceIndex: idx
+      }));
+    }
+  },
+  anmintangPatientCorrect: {
+    speaker: '皇 甫 青 樾',
+    text: () => {
+      const cur = typeof getAnmintangCurrentPatient === 'function' ? getAnmintangCurrentPatient() : null;
+      const fb = (cur && cur.correctFeedback) || '“正是此法，少侠医理通透，真是帮了我大忙！”';
+      return `${fb}\n病患按方领药，千恩万谢地退了下去。\n（皇甫青樾羁绊+5）\n（医术+5）`;
+    },
+    options: [],
+    nextOnClick: () => (typeof advanceAnmintangPatient === 'function' ? advanceAnmintangPatient() : 'anmintangHelpDone')
+  },
+  anmintangPatientWrong: {
+    speaker: '皇 甫 青 樾',
+    text: () => {
+      const cur = typeof getAnmintangCurrentPatient === 'function' ? getAnmintangCurrentPatient() : null;
+      return (cur && cur.correction) || '“先别急，此法恐有不妥，照我说的法子再开一次方子吧。”';
+    },
+    options: () => {
+      const cur = typeof getAnmintangCurrentPatient === 'function' ? getAnmintangCurrentPatient() : null;
+      if (!cur || !Array.isArray(cur.shuffledOptions)) return [{ label: '继续', next: 'anmintangHelpDone' }];
+      return cur.shuffledOptions.map((opt, idx) => ({
+        label: opt.label,
+        action: 'anmintangAnswer',
+        choiceIndex: idx
+      }));
+    }
+  },
+  anmintangPatientAssisted: {
+    speaker: '皇 甫 青 樾',
+    text: () => `“嗯，正是如此，这便妥当了。”\n在皇甫青樾的指点下，你顺利替这位病患配好了药。`,
+    options: [],
+    nextOnClick: () => (typeof advanceAnmintangPatient === 'function' ? advanceAnmintangPatient() : 'anmintangHelpDone')
+  },
+  anmintangHelpDone: {
+    speaker: '皇 甫 青 樾',
+    onEnter: () => {
+      if (typeof finalizeAnmintangHelp === 'function') finalizeAnmintangHelp();
+    },
+    text: () => {
+      const correct = anmintangHelpState ? (Number(anmintangHelpState.firstTryCorrect) || 0) : 0;
+      const total = (anmintangHelpState && anmintangHelpState.queue) ? anmintangHelpState.queue.length : 5;
+      if (correct === 0) {
+        return `“呼，今天就到此为止吧，多谢你啦。接下来的交给我就好。”
+院内病患少了许多，皇甫青樾松了口气后，转向你，诚恳道谢。
+......虽然你知道自己压根没帮上什么忙。`;
+      }
+      if (correct >= total) {
+        return `“呼，今天就到此为止吧，多谢你啦。接下来的交给我就好。”
+院内病患少了许多，皇甫青樾松了口气后，转向你，诚恳道谢。
+（全数一次诊治无误，皇甫青樾羁绊额外+10）`;
+      }
+      return `“呼，今天就到此为止吧，多谢你啦。接下来的交给我就好。”
+院内病患少了许多，皇甫青樾松了口气后，转向你，诚恳道谢。`;
+    },
+    options: [],
+    nextOnClick: () => (typeof getAnmintangFinishNext === 'function' ? getAnmintangFinishNext() : 'end')
+  },
+  anmintangGiftQingnang: {
+    speaker: '皇 甫 青 樾',
+    onEnter: () => {
+      if (typeof grantQingnangSkill === 'function') grantQingnangSkill();
+    },
+    text: () => `“啊，对了。”
+就在你准备转身离去时，他忽然叫住了你，笑着从怀中取出一本古籍，递到你的手上。
+“一直以来都没有好好答谢过你，这本《青囊药经》便赠予你啦。”
+离开后，你粗略翻看了一下，古籍里不仅有许多高深的医术，还附着一部内功心法。
+（学会了《青囊药经》）`,
+    options: []
   }
 };
+
 
 
