@@ -2143,6 +2143,14 @@ function ensureBondChar(charId = 'xiaPuying') {
     const w = Number(b.strategyWeights[k]);
     b.strategyWeights[k] = Number.isFinite(w) && w >= 0 ? w : 1;
   });
+  if (!b.cultProgress || typeof b.cultProgress !== 'object') {
+    b.cultProgress = {};
+  }
+  Object.keys(b.cultProgress).forEach(k => {
+    const v = Math.floor(Number(b.cultProgress[k]));
+    if (!Number.isFinite(v) || v <= 0) delete b.cultProgress[k];
+    else b.cultProgress[k] = v;
+  });
   if (!b.growth || typeof b.growth !== 'object') b.growth = { root: 0, comp: 0, luck: 0 };
   BOND_GROWTH_KEYS.forEach(k => {
     const v = Number(b.growth[k]);
@@ -2197,6 +2205,7 @@ function resetBondChar() {
     player.bonds[cid] = {
       neiLi: 0,
       levels: Object.assign({}, def.defaultSkills),
+      cultProgress: {},
       strategyWeights: {},
       growth: { root: 0, comp: 0, luck: 0 },
       martialGrowth: { fist: 0, blade: 0, sword: 0, changbing: 0, qimen: 0, hidden: 0 },
@@ -2275,24 +2284,25 @@ function getBondNeiLiRatePerMin(charId = 'xiaPuying') {
   const luck = getBondLuck(charId);
   const luckMult = 1 + Math.max(0, luck) * 0.025;
   const m = getBondPerLayerMult(charId);
+  const over100 = lv => (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(lv) : 1);
   let perMin = 0;
   const tanafaLv = Math.floor(Number(b.levels.tanafa) || 0);
   if (tanafaLv > 0) perMin += calcNeiLiRate(tanafaLv, luck) * m;
   const huomaiLv = Math.floor(Number(b.levels.huomai) || 0);
   if (huomaiLv > 0 && typeof HUOMAI_RATE_PER_LEVEL === 'number') {
-    perMin += (huomaiLv * HUOMAI_RATE_PER_LEVEL * m) * luckMult;
+    perMin += (huomaiLv * HUOMAI_RATE_PER_LEVEL * m * over100(huomaiLv)) * luckMult;
   }
   const yuxuLv = Math.floor(Number(b.levels.yuxu) || 0);
   if (yuxuLv > 0 && typeof YUXU_RATE_PER_LEVEL === 'number') {
-    perMin += (yuxuLv * YUXU_RATE_PER_LEVEL * m) * luckMult;
+    perMin += (yuxuLv * YUXU_RATE_PER_LEVEL * m * over100(yuxuLv)) * luckMult;
   }
   const yinjianLv = Math.floor(Number(b.levels.yinjian) || 0);
   if (yinjianLv > 0 && typeof YINJIAN_RATE_PER_LEVEL === 'number') {
-    perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL * m) * luckMult;
+    perMin += (yinjianLv * YINJIAN_RATE_PER_LEVEL * m * over100(yinjianLv)) * luckMult;
   }
   const feijiangLv = Math.floor(Number(b.levels.feijiang) || 0);
   if (feijiangLv > 0 && typeof FEIJIANG_RATE_PER_LEVEL === 'number') {
-    perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL * m) * luckMult;
+    perMin += (feijiangLv * FEIJIANG_RATE_PER_LEVEL * m * over100(feijiangLv)) * luckMult;
   }
   return perMin * (1 + getBondValue(charId) / 500);
 }
@@ -2301,7 +2311,7 @@ function getBondSpeed(charId = 'xiaPuying') {
   const def = getBondCharDef(charId);
   const b = ensureBondChar(charId);
   const lv = Number(b.levels.qingyuan) || 0;
-  const m = getBondPerLayerMult(charId);
+  const m = getBondPerLayerMult(charId) * (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(lv) : 1);
   const qySpd = lv > 0 ? (lv * 0.02 * m + getQingyuanSpeedBonus(lv)) : 0;
   return def.speed + qySpd + getBondExtraMartialStats(charId).speed;
 }
@@ -2310,7 +2320,7 @@ function getBondAccuracy(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  const m = getBondPerLayerMult(charId);
+  const m = getBondPerLayerMult(charId) * (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(qy) : 1);
   let acc = 0.9 + qy * 0.0075 * m + (ex.accuracy || 0);
   if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
     acc += (getBondBlade('xieXiaoju') / 10) / 100;
@@ -2322,7 +2332,7 @@ function getBondEvasion(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const qy = Number(b.levels.qingyuan) || 0;
   const ex = getBondExtraMartialStats(charId);
-  const m = getBondPerLayerMult(charId);
+  const m = getBondPerLayerMult(charId) * (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(qy) : 1);
   let eva = 0.10 + qy * 0.01 * m + (qy >= 25 ? 0.1 : 0) + (ex.evasion || 0);
   if (charId === 'xieXiaoju' && getBondValue('xieXiaoju') >= 120) {
     eva += (getBondBlade('xieXiaoju') / 10) / 100;
@@ -2335,7 +2345,7 @@ function getBondOwnHidden(charId = 'xiaPuying') {
   const def = getBondCharDef(charId);
   const b = ensureBondChar(charId);
   const feiLv = Number(b.levels.feishipo) || 0;
-  const m = getBondPerLayerMult(charId);
+  const m = getBondPerLayerMult(charId) * (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(feiLv) : 1);
   const feiBonus = feiLv > 0 ? (feiLv * 3 * m + (feiLv >= 20 ? 30 : 0) + (feiLv >= 100 ? 1500 : 0)) : 0;
   const mgHidden = b.martialGrowth ? (Number(b.martialGrowth.hidden) || 0) : 0;
   return def.hiddenBase + feiBonus + mgHidden;
@@ -2429,6 +2439,33 @@ function getBondSkillWeight(id, charId = 'xiaPuying') {
   return Math.max(0, base) * getBondSkillStrategyWeight(id, charId);
 }
 
+/* 羁绊角色单重升级所需修炼次数：
+   - 基础为 1 次；从难度系数 1.0 开始，难度每增加 0.5，需多修炼 1 次才能升 1 重；
+   - 该武功达到 50 重及以后（五十重以后），修炼效率降低 50%（即修炼次数需求翻倍）。 */
+function getBondSkillCultNeed(id, currentLevel) {
+  const d = Number(SKILL_DIFFICULTY[id]);
+  const diff = Number.isFinite(d) && d > 0 ? d : SKILL_DEFAULT_DIFFICULTY;
+  const baseNeed = 1 + Math.floor(Math.max(0, diff - 1 + 1e-9) / 0.5);
+  return (Number(currentLevel) || 1) >= 50 ? baseNeed * 2 : baseNeed;
+}
+
+function applyBondSkillCultOnce(charId, skillId) {
+  const b = ensureBondChar(charId);
+  if (!b.cultProgress || typeof b.cultProgress !== 'object') b.cultProgress = {};
+  const curLv = Math.max(1, Math.floor(Number(b.levels[skillId]) || 1));
+  const need = getBondSkillCultNeed(skillId, curLv);
+  const nextProg = Math.max(0, Math.floor(Number(b.cultProgress[skillId]) || 0)) + 1;
+  if (nextProg >= need) {
+    const remain = nextProg - need;
+    if (remain > 0) b.cultProgress[skillId] = remain;
+    else delete b.cultProgress[skillId];
+    b.levels[skillId] = curLv + 1;
+    return 1;
+  }
+  b.cultProgress[skillId] = nextProg;
+  return 0;
+}
+
 /* 有未满百重的武功时只在其中挑选；全部未满或全部满百重时按权重随机。全部权重为 0 时返回 null。 */
 function rollBondTrainingSkillId(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
@@ -2507,14 +2544,20 @@ function bondCultivationTick() {
 
     const perTick = calcBondCultTimes(getBondRoot(cid), getBondComp(cid));
     const gains = {};
+    const trained = {};
     let total = 0;
+    let totalCults = 0;
     for (let h = 0; h < ticks; h++) {
       for (let i = 0; i < perTick; i++) {
         const id = rollBondTrainingSkillId(cid);
         if (!id) break;
-        b.levels[id] += 1;
-        gains[id] = (gains[id] || 0) + 1;
-        total++;
+        totalCults++;
+        trained[id] = (trained[id] || 0) + 1;
+        const lvGain = applyBondSkillCultOnce(cid, id);
+        if (lvGain > 0) {
+          gains[id] = (gains[id] || 0) + lvGain;
+          total += lvGain;
+        }
       }
     }
 
@@ -2534,11 +2577,16 @@ function bondCultivationTick() {
       statGains.luck += sg.luck;
     }
 
-    if (total || statGains.root || statGains.comp || statGains.luck) {
+    if (totalCults || total || statGains.root || statGains.comp || statGains.luck) {
       anyChanged = true;
-      const parts = getBondKnownSkillIds(cid).filter(id => gains[id]).map(id =>
-        `${getBondSkillName(id)} +${gains[id]}重（现${levelToChinese(b.levels[id])}重）`
-      );
+      const parts = getBondKnownSkillIds(cid).filter(id => gains[id] || trained[id]).map(id => {
+        if (gains[id]) {
+          return `${getBondSkillName(id)} +${gains[id]}重（现${levelToChinese(b.levels[id])}重）`;
+        }
+        const need = getBondSkillCultNeed(id, b.levels[id]);
+        const prog = Math.floor(Number((b.cultProgress || {})[id]) || 0);
+        return `${getBondSkillName(id)} 修炼 +${trained[id]}次（进度 ${prog}/${need}）`;
+      });
       const statParts = [
         statGains.root > 0 ? `根骨 +${fmtBondStat(statGains.root)}` : '',
         statGains.comp > 0 ? `悟性 +${fmtBondStat(statGains.comp)}` : '',
@@ -2734,13 +2782,25 @@ function handleBondSparWin(charId = BOND_SPAR_ID) {
   /* 羁绊角色在切磋中同样有所精进（与自动修炼统一为 10 的幂次次数） */
   const bondChar = ensureBondChar(cid);
   const bondTimes = calcBondCultTimes(getBondRoot(cid), getBondComp(cid));
-  const bondGains = [];
+  const sparLvGains = {};
+  const sparCultGains = {};
   for (let i = 0; i < bondTimes; i++) {
     const id = rollBondTrainingSkillId(cid);
     if (!id) break;
-    bondChar.levels[id] += 1;
-    bondGains.push(`${getBondSkillName(id)}至${levelToChinese(bondChar.levels[id])}重`);
+    sparCultGains[id] = (sparCultGains[id] || 0) + 1;
+    const lvUp = applyBondSkillCultOnce(cid, id);
+    if (lvUp > 0) {
+      sparLvGains[id] = (sparLvGains[id] || 0) + lvUp;
+    }
   }
+  const bondGains = getBondKnownSkillIds(cid).filter(id => sparLvGains[id] || sparCultGains[id]).map(id => {
+    if (sparLvGains[id]) {
+      return `${getBondSkillName(id)}至${levelToChinese(bondChar.levels[id])}重`;
+    }
+    const need = getBondSkillCultNeed(id, bondChar.levels[id]);
+    const prog = Math.floor(Number((bondChar.cultProgress || {})[id]) || 0);
+    return `${getBondSkillName(id)}修炼 +${sparCultGains[id]}次（${prog}/${need}）`;
+  });
   if (bondGains.length) {
     addLog(`${def.name} 修行有成：${bondGains.join('、')}。`, 'crit');
     addIntel(`${def.name}与你切磋后有所悟：${bondGains.join('、')}。`, 'good');
@@ -2751,11 +2811,11 @@ function handleBondSparWin(charId = BOND_SPAR_ID) {
   growth.luck += 1;
   growth.comp += 1;
 
-  /* 切磋胜利后，羁绊角色的最高武学数值提升 5%（单次提升上限不超过玩家最高武学数值的 10%） */
+  /* 切磋胜利后，羁绊角色的最高武学数值提升 2.5%（单次提升上限不超过玩家最高武学数值的 5%） */
   const bestMartial = getBondBestMartial(cid);
   const playerMaxMartial = typeof getPlayerMartialMax === 'function' ? getPlayerMartialMax() : 0;
-  const rawMartialGain = bestMartial.value * 0.05;
-  const maxMartialCap = playerMaxMartial * 0.10;
+  const rawMartialGain = bestMartial.value * 0.025;
+  const maxMartialCap = playerMaxMartial * 0.05;
   const martialGain = Math.max(0, Math.min(rawMartialGain, maxMartialCap));
   if (martialGain > 0) {
     if (!bondChar.martialGrowth || typeof bondChar.martialGrowth !== 'object') {
@@ -3648,10 +3708,15 @@ function getWuguanStudyCdLeft() {
 function getWuguanDiscipleStats() {
   const wg = ensureWuguanState();
   const lv = wg.discipleLevels;
-  const gGun = Math.max(0, (Number(lv.xunfengGun) || 1) - 1);
-  const gYing = Math.max(0, (Number(lv.cuqianYinggong) || 1) - 1);
-  const gBu = Math.max(0, (Number(lv.shunfengBu) || 1) - 1);
-  const gTuna = Math.max(0, (Number(lv.cuqianTuna) || 1) - 1);
+  const over100 = n => (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(n) : 1);
+  const lvGun = Math.max(1, Number(lv.xunfengGun) || 1);
+  const lvYing = Math.max(1, Number(lv.cuqianYinggong) || 1);
+  const lvBu = Math.max(1, Number(lv.shunfengBu) || 1);
+  const lvTuna = Math.max(1, Number(lv.cuqianTuna) || 1);
+  const gGun = Math.max(0, lvGun - 1) * over100(lvGun);
+  const gYing = Math.max(0, lvYing - 1) * over100(lvYing);
+  const gBu = Math.max(0, lvBu - 1) * over100(lvBu);
+  const gTuna = Math.max(0, lvTuna - 1) * over100(lvTuna);
 
   return {
     con: 126 + gYing * 1.5,
@@ -4205,7 +4270,7 @@ function getBondBestMartial(charId = 'xiaPuying') {
 /* 计算羁绊角色通过武功获得的属性加成（不吃玩家见微知著倍率；每 10 羁绊提升 0.5% 每重武功收益；青鸢/飞石破/淬火呼吸法在各自专用 getter 中统一计算，此处跳过以免重复） */
 function getBondExtraMartialStats(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
-  const m = getBondPerLayerMult(charId);
+  const baseMult = getBondPerLayerMult(charId);
   const mg = b.martialGrowth || {};
   const extra = {
     fist: Number(mg.fist) || 0,
@@ -4223,6 +4288,7 @@ function getBondExtraMartialStats(charId = 'xiaPuying') {
     if (id === 'qingyuan' || id === 'feishipo' || id === 'tanafa') return;
     const lv = Math.floor(Number(b.levels[id]) || 0);
     if (lv <= 0) return;
+    const m = baseMult * (typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(lv) : 1);
 
     if (id === 'zhenshan') {
       extra.fist += lv * 3 * m + (lv >= 100 ? 1000 : 0);
@@ -4397,7 +4463,10 @@ function buildBondCharCardHtml(cid, activeCompanions, busy) {
 
   const skillListHtml = getBondKnownSkillIds(cid).map(id => {
     const lv = Number(b.levels[id]) || 0;
-    return `<div class="bond-skill">${escapeHtml(getBondSkillName(id))}（${levelToChinese(lv)}重）</div>`;
+    const need = getBondSkillCultNeed(id, lv);
+    const prog = Math.floor(Number((b.cultProgress || {})[id]) || 0);
+    const progTag = need > 1 || prog > 0 ? ` · 修炼 ${prog}/${need}` : '';
+    return `<div class="bond-skill">${escapeHtml(getBondSkillName(id))}（${levelToChinese(lv)}重${progTag}）</div>`;
   }).join('');
 
   const rate = getBondNeiLiRatePerMin(cid);

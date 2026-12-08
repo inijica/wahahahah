@@ -1,21 +1,21 @@
 /* 物品、鱼获与蔬果数据（从 game.js 拆出，需在 game.js 之前加载） */
 const FISH_EFFECTS = {
-  jiyu:      { stat: 'root',         baseValue: 0.04,     legacyPerWeight: 0.06,       label: '根骨' },
-  caoyu:     { stat: 'constitution', baseValue: 0.10075,  legacyPerWeight: 0.014625,   label: '体魄' },
-  baitiao:   { stat: 'neiLi',        baseValue: 0.105625, legacyPerWeight: 0.507,      label: '内力' },
-  chilinyu:  { stat: 'neiLi',        baseValue: 0.299,    legacyPerWeight: 0.6540625,  label: '内力' },
-  bailingyu: { stat: 'qinggongExp',  baseValue: 440.13375, label: '轻功经验' },
-  xishiban:  { stat: 'constitution', baseValue: 0.318087,  label: '体魄' },
-  hongwei:   { stat: 'neiLi',        baseValue: 0.8095464, label: '内力' },
-  qingyu:    { stat: 'root',         baseValue: 0.046872,  label: '根骨' }
+  jiyu:      { stat: 'root',         baseValue: 0.04,   legacyPerWeight: 0.06, label: '根骨' },
+  caoyu:     { stat: 'constitution', baseValue: 0.1,    legacyPerWeight: 0.01, label: '体魄' },
+  baitiao:   { stat: 'neiLi',        baseValue: 0.11,   legacyPerWeight: 0.51, label: '内力' },
+  chilinyu:  { stat: 'neiLi',        baseValue: 0.3,    legacyPerWeight: 0.65, label: '内力' },
+  bailingyu: { stat: 'qinggongExp',  baseValue: 440.13, label: '轻功经验' },
+  xishiban:  { stat: 'constitution', baseValue: 0.42,   label: '体魄' },
+  hongwei:   { stat: 'neiLi',        baseValue: 1.08,   label: '内力' },
+  qingyu:    { stat: 'root',         baseValue: 0.05,   label: '根骨' }
 };
 
 const VEG_EFFECTS = {
-  fanqie:   { stat: 'constitution', baseValue: 0.48,     label: '体魄' },
-  baicai:   { stat: 'neiLi',        baseValue: 1.872,    label: '内力' },
-  shanyao:  { stat: 'root',         baseValue: 0.043125, label: '根骨' },
-  luobo:    { stat: 'comp',         baseValue: 0.043125, label: '悟性' },
-  huanggua: { stat: 'luck',         baseValue: 0.043125, label: '定力' }
+  fanqie:   { stat: 'constitution', baseValue: 0.6,  label: '体魄' },
+  baicai:   { stat: 'neiLi',        baseValue: 2.34, label: '内力' },
+  shanyao:  { stat: 'root',         baseValue: 0.04, label: '根骨' },
+  luobo:    { stat: 'comp',         baseValue: 0.04, label: '悟性' },
+  huanggua: { stat: 'luck',         baseValue: 0.04, label: '定力' }
 };
 
 const PAINTING_STYLES = {

@@ -49,13 +49,16 @@ function getNpcStats(npcId) {
   const extra = { con: 0, neiLi: 0, fist: 0, blade: 0, sword: 0, changbing: 0, qimen: 0, hidden: 0, medicine: 0 };
   def.skills.forEach(sk => {
     const lv = Number(levels[sk.id]) || 0;
+    const over100 = typeof getSkillOver100LayerMult === 'function'
+      ? getSkillOver100LayerMult(lv)
+      : (lv > 100 ? (1 + (Math.floor(lv) - 100) * 0.025) : 1);
     const key = String(sk.stat || '');
     if (extra[key] !== undefined) {
       const per = Number(sk.per) > 0 ? Number(sk.per) : 1;
-      extra[key] += lv * per;
+      extra[key] += lv * per * over100;
     }
     /* 额外体魄加成：如书童王八拳 conPer: 1（每重体魄+1） */
-    if (Number(sk.conPer) > 0) extra.con += lv * Number(sk.conPer);
+    if (Number(sk.conPer) > 0) extra.con += lv * Number(sk.conPer) * over100;
   });
   return {
     con: def.baseCon + extra.con,

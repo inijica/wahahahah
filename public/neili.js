@@ -17,7 +17,8 @@ const TANAFA_RATE_DOUBLE_LEVEL = 20;
 
 function calcNeiLiRate(level, luck) {
   if (!(Number(level) > 0)) return 0;
-  let perMin = Number(level) * TANAFA_RATE_PER_LEVEL;
+  const over100 = typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(level) : 1;
+  let perMin = Number(level) * TANAFA_RATE_PER_LEVEL * over100;
   if (Number(level) >= TANAFA_RATE_DOUBLE_LEVEL) perMin *= 2;
   perMin *= 1 + Math.max(0, Number(luck) || 0) * 0.025;
   return perMin;

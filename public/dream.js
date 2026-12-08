@@ -237,26 +237,30 @@ function makeLubuEnemy(clears = 0) {
   const qimen = otherMartial;
   const hidden = otherMartial;
 
+  const ftMult = typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(fangtianLv) : 1;
+  const fjMult = typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(feijiangLv) : 1;
+  const hlMult = typeof getSkillOver100LayerMult === 'function' ? getSkillOver100LayerMult(hulaoLv) : 1;
+
   /* 1. 长兵：《方天画戟法》被动数值 */
-  changbing += fangtianLv * 10 + (fangtianLv >= 10 ? 60 : 0) + (fangtianLv >= 35 ? 180 : 0);
-  const fangtianAcc = fangtianLv * 0.008;
-  const fangtianYiji = fangtianLv * 0.6 + (fangtianLv >= 10 ? 10 : 0) + (fangtianLv >= 35 ? 20 : 0) + (fangtianLv >= 50 ? 35 : 0);
+  changbing += fangtianLv * 10 * ftMult + (fangtianLv >= 10 ? 60 : 0) + (fangtianLv >= 35 ? 180 : 0);
+  const fangtianAcc = fangtianLv * 0.008 * ftMult;
+  const fangtianYiji = fangtianLv * 0.6 * ftMult + (fangtianLv >= 10 ? 10 : 0) + (fangtianLv >= 35 ? 20 : 0) + (fangtianLv >= 50 ? 35 : 0);
 
   /* 2. 内功：《飞将吐纳诀》被动数值 */
-  con += feijiangLv * 10 + (feijiangLv >= 20 ? 120 : 0) + (feijiangLv >= 50 ? 350 : 0);
+  con += feijiangLv * 10 * fjMult + (feijiangLv >= 20 ? 120 : 0) + (feijiangLv >= 50 ? 350 : 0);
   neiLi += (feijiangLv >= 10 ? 350 : 0) + (feijiangLv >= 20 ? 800 : 0) + (feijiangLv >= 35 ? 1600 : 0) + (feijiangLv >= 50 ? 3000 : 0);
   root += (feijiangLv >= 10 ? 8 : 0) + (feijiangLv >= 50 ? 15 : 0);
-  const feijiangYiji = feijiangLv * 0.5 + (feijiangLv >= 20 ? 15 : 0) + (feijiangLv >= 35 ? 20 : 0) + (feijiangLv >= 50 ? 30 : 0);
-  const feijiangMianmian = feijiangLv * 0.6;
+  const feijiangYiji = feijiangLv * 0.5 * fjMult + (feijiangLv >= 20 ? 15 : 0) + (feijiangLv >= 35 ? 20 : 0) + (feijiangLv >= 50 ? 30 : 0);
+  const feijiangMianmian = feijiangLv * 0.6 * fjMult;
   const feijiangXiejin = feijiangLv >= 10 ? 10 : 0;
   const feijiangDR = feijiangLv >= 35 ? 150 : 0;
 
   /* 3. 外功：《虎牢铁壁功》被动数值 */
-  con += hulaoLv * 12 + (hulaoLv >= 10 ? 80 : 0) + (hulaoLv >= 20 ? 160 : 0) + (hulaoLv >= 50 ? 400 : 0);
+  con += hulaoLv * 12 * hlMult + (hulaoLv >= 10 ? 80 : 0) + (hulaoLv >= 20 ? 160 : 0) + (hulaoLv >= 50 ? 400 : 0);
   if (hulaoLv >= 50) con *= 1.12;
   root += (hulaoLv >= 20 ? 10 : 0);
-  const hulaoEva = hulaoLv * 0.004;
-  const hulaoDR = hulaoLv * 10 + (hulaoLv >= 10 ? 120 : 0) + (hulaoLv >= 20 ? 240 : 0) + (hulaoLv >= 35 ? 400 : 0) + (hulaoLv >= 50 ? 700 : 0);
+  const hulaoEva = hulaoLv * 0.004 * hlMult;
+  const hulaoDR = hulaoLv * 10 * hlMult + (hulaoLv >= 10 ? 120 : 0) + (hulaoLv >= 20 ? 240 : 0) + (hulaoLv >= 35 ? 400 : 0) + (hulaoLv >= 50 ? 700 : 0);
   const hpRegen = (hulaoLv >= 10 ? 40 : 0) + (hulaoLv >= 35 ? 100 : 0);
   const hulaoYiji = hulaoLv >= 35 ? 20 : 0;
 

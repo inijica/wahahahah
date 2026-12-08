@@ -33,7 +33,13 @@ function getBaseMartialSum() {
        + (Number(player.hidden) || 0);
 }
 
-/* 每重收益倍率：随见微知著增长。
+/* 武功一百重后，每提升一重，该武功的每重收益提升 2.5%（独立乘区），对所有人生效 */
+function getSkillOver100LayerMult(level) {
+  const lv = Math.floor(Number(level) || 0);
+  return lv > 100 ? (1 + (lv - 100) * 0.025) : 1;
+}
+
+/* 每重收益倍率：随见微知著增长，并在百重后叠乘 (1 + (重数 - 100) × 2.5%) 独立乘区。
    原始倍率 = 1 + √x / 25 + x / 7500，按实际倍率分段软上限：>2 减速 20%、>5 减速 50%、>10 减速 80%；轻功加成按 70% 折算。
    注意：此倍率只作用于“逐重线性收益”，突破节点收益不再乘它。 */
 function getPerLayerMult(skill) {
@@ -47,10 +53,11 @@ function getPerLayerMult(skill) {
   } else if (rawMult > 2) {
     mult = 2 + (rawMult - 2) * 0.8;
   }
-  if (skill && skill.type === '轻功') {
-    return 1 + (mult - 1) * 0.7;
-  }
-  return mult;
+  const jwzzMult = (skill && skill.type === '轻功')
+    ? (1 + (mult - 1) * 0.7)
+    : mult;
+  const lv = skill ? (Number(skill.level) || 0) : 0;
+  return jwzzMult * getSkillOver100LayerMult(lv);
 }
 
 const WANGBA_UNLOCKS = [
