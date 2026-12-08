@@ -2148,6 +2148,13 @@ function ensureBondChar(charId = 'xiaPuying') {
     const v = Number(b.growth[k]);
     b.growth[k] = Number.isFinite(v) && v > 0 ? v : 0;
   });
+  if (!b.martialGrowth || typeof b.martialGrowth !== 'object') {
+    b.martialGrowth = { fist: 0, blade: 0, sword: 0, changbing: 0, qimen: 0, hidden: 0 };
+  }
+  ['fist', 'blade', 'sword', 'changbing', 'qimen', 'hidden'].forEach(k => {
+    const v = Number(b.martialGrowth[k]);
+    b.martialGrowth[k] = Number.isFinite(v) && v > 0 ? v : 0;
+  });
   const now = Date.now();
   const cult = Number(b.lastCultAt);
   if (!Number.isFinite(cult) || cult <= 0) b.lastCultAt = now;
@@ -2192,6 +2199,7 @@ function resetBondChar() {
       levels: Object.assign({}, def.defaultSkills),
       strategyWeights: {},
       growth: { root: 0, comp: 0, luck: 0 },
+      martialGrowth: { fist: 0, blade: 0, sword: 0, changbing: 0, qimen: 0, hidden: 0 },
       lastCultAt: now,
       lastGrowthAt: now,
       lastCompanionBondAt: now
@@ -2329,7 +2337,8 @@ function getBondOwnHidden(charId = 'xiaPuying') {
   const feiLv = Number(b.levels.feishipo) || 0;
   const m = getBondPerLayerMult(charId);
   const feiBonus = feiLv > 0 ? (feiLv * 3 * m + (feiLv >= 20 ? 30 : 0) + (feiLv >= 100 ? 1500 : 0)) : 0;
-  return def.hiddenBase + feiBonus;
+  const mgHidden = b.martialGrowth ? (Number(b.martialGrowth.hidden) || 0) : 0;
+  return def.hiddenBase + feiBonus + mgHidden;
 }
 
 /* 羁绊角色的最终暗器：夏扑萤 20 羁绊起，额外 + 玩家总暗器/10 */
@@ -2741,8 +2750,22 @@ function handleBondSparWin(charId = BOND_SPAR_ID) {
   growth.root += 1;
   growth.luck += 1;
   growth.comp += 1;
-  addLog(`${def.name}在与你的切磋中砥砺根基：根骨 +1、定力 +1、悟性 +1。`, 'win');
-  addIntel(`${def.name}在与你的切磋中砥砺根基：根骨 +1、定力 +1、悟性 +1。`, 'good');
+
+  /* 切磋胜利后，羁绊角色的最高武学数值提升 5%（单次提升上限不超过玩家最高武学数值的 10%） */
+  const bestMartial = getBondBestMartial(cid);
+  const playerMaxMartial = typeof getPlayerMartialMax === 'function' ? getPlayerMartialMax() : 0;
+  const rawMartialGain = bestMartial.value * 0.05;
+  const maxMartialCap = playerMaxMartial * 0.10;
+  const martialGain = Math.max(0, Math.min(rawMartialGain, maxMartialCap));
+  if (martialGain > 0) {
+    if (!bondChar.martialGrowth || typeof bondChar.martialGrowth !== 'object') {
+      bondChar.martialGrowth = { fist: 0, blade: 0, sword: 0, changbing: 0, qimen: 0, hidden: 0 };
+    }
+    bondChar.martialGrowth[bestMartial.key] = (Number(bondChar.martialGrowth[bestMartial.key]) || 0) + martialGain;
+  }
+  const martialGainTxt = martialGain > 0 ? `、${bestMartial.label} +${fmtBondStat(martialGain)}` : '';
+  addLog(`${def.name}在与你的切磋中砥砺根基：根骨 +1、定力 +1、悟性 +1${martialGainTxt}。`, 'win');
+  addIntel(`${def.name}在与你的切磋中砥砺根基：根骨 +1、定力 +1、悟性 +1${martialGainTxt}。`, 'good');
 
   addBondValue(cid, 5);
   addLog(`与${def.name}切磋得胜，羁绊 +5。`, 'win');
@@ -4158,12 +4181,39 @@ function closeWuguanModal() {
   if (modal) modal.classList.remove('show');
 }
 
+function getBondBestMartial(charId = 'xiaPuying') {
+  const cid = isBondCharId(charId) ? charId : 'xiaPuying';
+  const def = getBondCharDef(cid);
+  const ex = getBondExtraMartialStats(cid);
+  const values = {
+    fist: (Number(def.fist) || 0) + ex.fist,
+    blade: getBondBlade(cid),
+    sword: (Number(def.sword) || 0) + ex.sword,
+    changbing: (Number(def.changbing) || 0) + ex.changbing,
+    qimen: (Number(def.qimen) || 0) + ex.qimen,
+    hidden: getBondHidden(cid) + ex.hidden
+  };
+  let key = def.defaultAttackSkillId === 'shanjun' ? 'blade' : 'hidden';
+  const keys = typeof MARTIAL_KEYS !== 'undefined' ? MARTIAL_KEYS : ['fist', 'blade', 'sword', 'changbing', 'qimen', 'hidden'];
+  const labels = typeof MARTIAL_LABELS !== 'undefined' ? MARTIAL_LABELS : { fist: '拳掌', blade: '刀法', sword: '剑法', changbing: '长兵', qimen: '奇门', hidden: '暗器' };
+  for (const k of keys) {
+    if (values[k] > values[key]) key = k;
+  }
+  return { key, label: labels[key] || key, value: values[key] };
+}
+
 /* 计算羁绊角色通过武功获得的属性加成（不吃玩家见微知著倍率；每 10 羁绊提升 0.5% 每重武功收益；青鸢/飞石破/淬火呼吸法在各自专用 getter 中统一计算，此处跳过以免重复） */
 function getBondExtraMartialStats(charId = 'xiaPuying') {
   const b = ensureBondChar(charId);
   const m = getBondPerLayerMult(charId);
+  const mg = b.martialGrowth || {};
   const extra = {
-    fist: 0, sword: 0, blade: 0, changbing: 0, qimen: 0, hidden: 0,
+    fist: Number(mg.fist) || 0,
+    sword: Number(mg.sword) || 0,
+    blade: Number(mg.blade) || 0,
+    changbing: Number(mg.changbing) || 0,
+    qimen: Number(mg.qimen) || 0,
+    hidden: 0,
     neili: 0, con: 0, root: 0, comp: 0, luck: 0, speed: 0, accuracy: 0, evasion: 0, conMult: 1,
     medicine: 0, hpRegen: 0, bonusDR: 0, yijiPoints: 0, xushiPoints: 0, mianmianPoints: 0, shenningPoints: 0, xiejinPoints: 0
   };

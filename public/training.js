@@ -17,7 +17,7 @@ const SKILL_REQUIREMENTS = {
   fangtian: { '长兵': 120, '体魄': 80 },
   feijiang: { '体魄': 100, '根骨': 60, '内力': 1000 },
   hulao: { '体魄': 120, '根骨': 70 },
-  longjin: { '体魄': 55, '根骨': 20 }
+  longjin: { '体魄': 55, '根骨': 15 }
 };
 const SKILL_TYPES = ['招式','轻功','外功','内功'];
 

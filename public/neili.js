@@ -39,10 +39,10 @@ function getTanafaRatePerMin() {
 const HUOMAI_ID = 'huomai';
 const HUOMAI_RATE_PER_LEVEL = 0.0075;
 const HUOMAI_UNLOCKS = [
-  { level: 5,   desc: '战斗开始及每 5 秒获得一层【活脉】，每层提供医术/50 的每秒生命恢复' },
-  { level: 20,  desc: '额外 +100 医术；【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供医术/30 的每秒生命恢复' },
-  { level: 50,  desc: '额外 +500 医术；每层【活脉】额外提升医术/100000 的行动速度' },
-  { level: 100, desc: '额外 +1000 医术；【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供医术/10 的每秒生命恢复' }
+  { level: 5,   desc: '战斗开始及每 5 秒获得一层【活脉】，每层提供【医术/30+5】的每秒生命恢复' },
+  { level: 20,  desc: '医术+100；【活脉】的叠加速度提升到 3 秒一层，【活脉】效果增强至每层提供【医术/20+10】的每秒生命恢复' },
+  { level: 50,  desc: '医术+500；每层【活脉】额外提升医术/100000 的行动速度' },
+  { level: 100, desc: '医术+1000；【活脉】的叠加速度提升到 2 秒一层，【活脉】效果增强至每层提供【医术/10+100】的每秒生命恢复' }
 ];
 
 function getHuomaiSkill() {
@@ -83,9 +83,9 @@ function getHuomaiLayerInterval(level = getHuomaiLevel()) {
 }
 function getHuomaiRegenPerLayer(level = getHuomaiLevel(), medicine) {
   const m = medicine == null ? getTotalMedicine() : Number(medicine) || 0;
-  if (level >= 100) return m / 10;
-  if (level >= 20) return m / 30;
-  return m / 50;
+  if (level >= 100) return m / 10 + 100;
+  if (level >= 20) return m / 20 + 10;
+  return m / 30 + 5;
 }
 function getHuomaiSpeedPerLayer(level = getHuomaiLevel(), medicine) {
   if (level < 50) return 0;

@@ -154,7 +154,9 @@ function makeDreamNpcEnemy(npcId) {
     enemy.huomaiLayers = 1;
     enemy.huomaiInterval = 5000;
     enemy.huomaiNextAt = (typeof getGameClockMs === 'function' ? getGameClockMs() : Date.now()) + enemy.huomaiInterval;
-    enemy.huomaiRegenPerLayer = (Number(enemy.medicine) || 0) / 50;
+    enemy.huomaiRegenPerLayer = typeof getHuomaiRegenPerLayer === 'function'
+      ? getHuomaiRegenPerLayer(Number(st.levels && st.levels.huomai) || 0, enemy.medicine)
+      : ((Number(enemy.medicine) || 0) / 30 + 5);
     enemy.huomaiSpeedPerLayer = 0;
   }
   return enemy;
